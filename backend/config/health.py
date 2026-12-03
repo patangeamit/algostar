@@ -1,4 +1,4 @@
-from django.db import connection
+from django.db import DatabaseError, connection
 from django.http import JsonResponse
 
 
@@ -10,7 +10,7 @@ def health(request):
             "status": "healthy",
             "database": "connected",
         })
-    except Exception:
+    except DatabaseError:
         return JsonResponse({
             "status": "unhealthy",
             "database": "disconnected",
