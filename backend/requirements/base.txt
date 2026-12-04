@@ -3,3 +3,4 @@ djangorestframework
 psycopg[binary]
 django-environ
 gunicorn
+confluent-kafka

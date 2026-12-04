@@ -50,7 +50,8 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    "rest_framework"
+    "rest_framework",
+    'apps.submissions',
 ]
 
 MIDDLEWARE = [
@@ -139,3 +140,13 @@ STATIC_URL = 'static/'
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+KAFKA_BOOTSTRAP_SERVERS = env(
+    "KAFKA_BOOTSTRAP_SERVERS",
+    default="kafka:19092",
+)
+
+KAFKA_SUBMISSIONS_TOPIC = env(
+    "KAFKA_SUBMISSIONS_TOPIC",
+    default="algostar.submissions.v1",
+)
