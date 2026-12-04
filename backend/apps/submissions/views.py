@@ -1,6 +1,6 @@
 import logging
-from typing import ClassVar
 import uuid
+from typing import ClassVar
 
 from django.utils import timezone
 from rest_framework import status
