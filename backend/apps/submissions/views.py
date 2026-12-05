@@ -1,56 +1,79 @@
 import logging
-import uuid
-from typing import ClassVar
 
-from django.utils import timezone
+from django.db import transaction
+from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from common.enums import SubmissionStatus
+
+from .models import Submission
 from .producer import KafkaPublishError, publish_submission
-from .serializers import SubmissionSerializer
+from .serializers import (
+    SubmissionCreateSerializer,
+    SubmissionDetailSerializer,
+)
 
 logger = logging.getLogger(__name__)
 
 
 class SubmissionCreateView(APIView):
 
-    permission_classes: ClassVar = [AllowAny]
-    
-    def post(self, request):
-        serializer = SubmissionSerializer(data=request.data)
+    permission_classes = (AllowAny,)
 
-        if not serializer.is_valid():
-            return Response(
-                serializer.errors,
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+    def post(self, request):
+        serializer = SubmissionCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        with transaction.atomic():
+            submission = serializer.save()
 
         event = {
-            "submission_id": str(uuid.uuid4()),
-            "problem_id": serializer.validated_data["problem_id"],
-            "language": serializer.validated_data["language"],
-            "code": serializer.validated_data["code"],
-            "status": "PENDING",
-            "submitted_at": timezone.now().isoformat(),
+            "submission_id": str(submission.id),
+            "problem_id": submission.problem_id,
+            "language": submission.language,
+            "code": submission.code,
         }
 
         try:
             publish_submission(event)
 
         except KafkaPublishError:
-            logger.exception("Failed to publish submission to Kafka")
+            logger.exception(
+                "Failed to publish submission %s",
+                submission.id,
+            )
 
             return Response(
-                {"error": "Unable to queue submission"},
+                {
+                    "submission_id": str(submission.id),
+                    "status": submission.status,
+                    "error": "Unable to queue submission",
+                },
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
+        submission.status = SubmissionStatus.QUEUED
+        submission.save(update_fields=["status", "updated_at"])
+
         return Response(
-            {
-                "submission_id": event["submission_id"],
-                "status": "QUEUED",
-            },
+            SubmissionDetailSerializer(submission).data,
             status=status.HTTP_202_ACCEPTED,
+        )
+
+
+class SubmissionDetailView(APIView):
+
+    permission_classes = (AllowAny,)
+
+    def get(self, request, submission_id):
+        submission = get_object_or_404(
+            Submission,
+            id=submission_id,
+        )
+
+        return Response(
+            SubmissionDetailSerializer(submission).data
         )
