@@ -29,3 +29,6 @@ staticfiles/
 *.tfstate.*
 *.tfvars
 !*.tfvars.example
+
+#misc
+script
