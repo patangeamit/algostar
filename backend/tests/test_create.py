@@ -1,17 +1,24 @@
 from unittest.mock import patch
 
 import pytest
-from django.urls import reverse
-from rest_framework.test import APIClient
-
+from apps.accounts.models import User
 from apps.submissions.models import Submission
 from apps.submissions.producer import KafkaPublishError
 from common.enums import ProgrammingLanguage, SubmissionStatus
+from django.urls import reverse
+from rest_framework.test import APIClient
 
 
 @pytest.fixture
-def api_client():
-    return APIClient()
+def api_client(db):
+    client = APIClient()
+    client.force_authenticate(
+        user=User.objects.create_user(
+            email="submitter@example.com",
+            password="test-password-123",
+        )
+    )
+    return client
 
 
 @pytest.fixture

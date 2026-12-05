@@ -1,0 +1,170 @@
+from unittest.mock import patch
+
+import pytest
+from apps.accounts.models import User
+from apps.submissions.models import Submission
+from common.enums import ProgrammingLanguage
+from django.urls import reverse
+from rest_framework.test import APIClient
+
+
+@pytest.fixture
+def user(db):
+    return User.objects.create_user(
+        email="jwt@example.com",
+        password="valid-strong-pass-349!",
+    )
+
+
+@pytest.fixture
+def api_client():
+    return APIClient()
+
+
+@pytest.mark.django_db
+def test_register_user_normalizes_email_and_hashes_password(api_client):
+    password = "valid-strong-pass-349!"
+    response = api_client.post(
+        reverse("register"),
+        {"email": "New.User@example.com", "password": password},
+        format="json",
+    )
+
+    assert response.status_code == 201
+    assert response.data["email"] == "new.user@example.com"
+    assert "password" not in response.data
+
+    created_user = User.objects.get(email="new.user@example.com")
+    assert created_user.check_password(password)
+    assert created_user.password != password
+
+
+@pytest.mark.django_db
+def test_registration_rejects_duplicate_email_case_insensitively(api_client, user):
+    response = api_client.post(
+        reverse("register"),
+        {"email": "JWT@EXAMPLE.COM", "password": "another-strong-pass-349!"},
+        format="json",
+    )
+
+    assert response.status_code == 400
+    assert User.objects.count() == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"email": "not-an-email", "password": "valid-strong-pass-349!"},
+        {"email": "new@example.com", "password": "password"},
+        {"email": "new@example.com"},
+    ],
+)
+def test_registration_rejects_invalid_details(api_client, payload):
+    response = api_client.post(reverse("register"), payload, format="json")
+
+    assert response.status_code == 400
+    assert not User.objects.exists()
+
+
+@pytest.mark.django_db
+def test_login_returns_access_and_refresh_tokens(api_client, user):
+    response = api_client.post(
+        reverse("token_obtain_pair"),
+        {"email": user.email, "password": "valid-strong-pass-349!"},
+        format="json",
+    )
+
+    assert response.status_code == 200
+    assert response.data["access"]
+    assert response.data["refresh"]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "credentials",
+    [
+        {"email": "jwt@example.com", "password": "incorrect-password"},
+        {"email": "unknown@example.com", "password": "valid-strong-pass-349!"},
+    ],
+)
+def test_login_rejects_invalid_credentials(api_client, user, credentials):
+    response = api_client.post(
+        reverse("token_obtain_pair"),
+        credentials,
+        format="json",
+    )
+
+    assert response.status_code == 401
+
+
+@pytest.mark.django_db
+def test_refresh_returns_a_new_access_token(api_client, user):
+    login_response = api_client.post(
+        reverse("token_obtain_pair"),
+        {"email": user.email, "password": "valid-strong-pass-349!"},
+        format="json",
+    )
+
+    response = api_client.post(
+        reverse("token_refresh"),
+        {"refresh": login_response.data["refresh"]},
+        format="json",
+    )
+
+    assert response.status_code == 200
+    assert response.data["access"]
+
+
+def test_refresh_rejects_invalid_token(api_client):
+    response = api_client.post(
+        reverse("token_refresh"),
+        {"refresh": "not-a-valid-token"},
+        format="json",
+    )
+
+    assert response.status_code == 401
+
+
+@pytest.mark.django_db
+def test_submission_endpoints_require_authentication(api_client):
+    create_response = api_client.post(
+        reverse("submission-create"),
+        {},
+        format="json",
+    )
+    detail_response = api_client.get(
+        reverse(
+            "submission-detail",
+            kwargs={"submission_id": "00000000-0000-0000-0000-000000000001"},
+        )
+    )
+
+    assert create_response.status_code == 401
+    assert detail_response.status_code == 401
+
+
+@pytest.mark.django_db
+def test_access_token_authenticates_submission_creation(api_client, user):
+    login_response = api_client.post(
+        reverse("token_obtain_pair"),
+        {"email": user.email, "password": "valid-strong-pass-349!"},
+        format="json",
+    )
+    api_client.credentials(
+        HTTP_AUTHORIZATION=f"Bearer {login_response.data['access']}"
+    )
+
+    with patch("apps.submissions.views.publish_submission"):
+        response = api_client.post(
+            reverse("submission-create"),
+            {
+                "problem_id": 101,
+                "language": ProgrammingLanguage.PYTHON,
+                "code": "print('authenticated')",
+            },
+            format="json",
+        )
+
+    assert response.status_code == 202
+    assert Submission.objects.get(id=response.data["id"]).user == user

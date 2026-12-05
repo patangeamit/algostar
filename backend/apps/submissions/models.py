@@ -1,11 +1,16 @@
 import uuid
 
-from django.db import models
-
 from common.enums import SubmissionStatus
+from django.conf import settings
+from django.db import models
 
 
 class Submission(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="submissions",
+    )
     id = models.UUIDField(
         primary_key=True,
         default=uuid.uuid4,

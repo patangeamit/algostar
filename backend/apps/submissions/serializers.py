@@ -1,6 +1,5 @@
-from rest_framework import serializers
-
 from common.enums import ProgrammingLanguage
+from rest_framework import serializers
 
 from .models import Submission
 

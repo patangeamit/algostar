@@ -1,26 +1,55 @@
 import uuid
 
 import pytest
+from apps.accounts.models import User
+from apps.submissions.models import Submission
+from common.enums import ProgrammingLanguage, SubmissionStatus
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from apps.submissions.models import Submission
-from common.enums import ProgrammingLanguage, SubmissionStatus
+
+@pytest.fixture
+def user(db):
+    return User.objects.create_user(
+        email="reader@example.com",
+        password="test-password-123",
+    )
 
 
 @pytest.fixture
-def api_client():
-    return APIClient()
+def api_client(user):
+    client = APIClient()
+    client.force_authenticate(user=user)
+    return client
 
 
 @pytest.fixture
-def submission(db):
+def submission(user):
     return Submission.objects.create(
+        user=user,
         problem_id=101,
         language=ProgrammingLanguage.PYTHON,
         code='print("Hello Algostar")',
         status=SubmissionStatus.QUEUED,
     )
+
+
+@pytest.mark.django_db
+def test_retrieve_another_users_submission_is_not_found(api_client, submission):
+    other_user = User.objects.create_user(
+        email="other-reader@example.com",
+        password="test-password-123",
+    )
+    api_client.force_authenticate(user=other_user)
+
+    response = api_client.get(
+        reverse(
+            "submission-detail",
+            kwargs={"submission_id": submission.id},
+        )
+    )
+
+    assert response.status_code == 404
 
 
 @pytest.mark.django_db
