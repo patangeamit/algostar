@@ -10,7 +10,16 @@ class SubmissionStatus(models.TextChoices):
     COMPILATION_ERROR = "COMPILATION_ERROR", "Compilation Error"
     RUNTIME_ERROR = "RUNTIME_ERROR", "Runtime Error"
     TIME_LIMIT_EXCEEDED = "TIME_LIMIT_EXCEEDED", "Time Limit Exceeded"
+    MEMORY_LIMIT_EXCEEDED = "MEMORY_LIMIT_EXCEEDED", "Memory Limit Exceeded"
+    INTERNAL_ERROR = "INTERNAL_ERROR", "Internal Error"
     FAILED = "FAILED", "Failed"
+    CANCELLED = "CANCELLED", "Cancelled"
+
+
+class ProblemDifficulty(models.TextChoices):
+    EASY = "EASY", "Easy"
+    MEDIUM = "MEDIUM", "Medium"
+    HARD = "HARD", "Hard"
 
 
 class ProgrammingLanguage(models.TextChoices):

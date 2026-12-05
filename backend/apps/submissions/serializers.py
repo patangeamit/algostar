@@ -1,3 +1,4 @@
+from apps.problems.models import Problem
 from common.enums import ProgrammingLanguage
 from rest_framework import serializers
 
@@ -13,6 +14,10 @@ class SubmissionSerializer(serializers.Serializer):
     )
 
 class SubmissionCreateSerializer(serializers.ModelSerializer):
+    problem_id = serializers.PrimaryKeyRelatedField(
+        source="problem",
+        queryset=Problem.objects.filter(is_published=True),
+    )
 
     class Meta:
         model = Submission
@@ -34,6 +39,7 @@ class SubmissionCreateSerializer(serializers.ModelSerializer):
 
 
 class SubmissionDetailSerializer(serializers.ModelSerializer):
+    problem_id = serializers.IntegerField(source="problem.pk", read_only=True)
 
     class Meta:
         model = Submission
@@ -42,6 +48,11 @@ class SubmissionDetailSerializer(serializers.ModelSerializer):
             "problem_id",
             "language",
             "status",
+            "execution_time_ms",
+            "memory_usage_kb",
+            "error_output",
+            "test_cases_passed",
+            "total_test_cases",
             "created_at",
             "updated_at",
         )

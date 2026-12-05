@@ -2,6 +2,7 @@ from unittest.mock import patch
 
 import pytest
 from apps.accounts.models import User
+from apps.problems.models import Problem
 from apps.submissions.models import Submission
 from common.enums import ProgrammingLanguage
 from django.urls import reverse
@@ -146,6 +147,13 @@ def test_submission_endpoints_require_authentication(api_client):
 
 @pytest.mark.django_db
 def test_access_token_authenticates_submission_creation(api_client, user):
+    problem = Problem.objects.create(
+        title="JWT Problem",
+        slug="jwt-problem",
+        description="A published problem for the JWT submission test.",
+        difficulty="EASY",
+        is_published=True,
+    )
     login_response = api_client.post(
         reverse("token_obtain_pair"),
         {"email": user.email, "password": "valid-strong-pass-349!"},
@@ -159,7 +167,7 @@ def test_access_token_authenticates_submission_creation(api_client, user):
         response = api_client.post(
             reverse("submission-create"),
             {
-                "problem_id": 101,
+                "problem_id": problem.id,
                 "language": ProgrammingLanguage.PYTHON,
                 "code": "print('authenticated')",
             },

@@ -2,6 +2,7 @@ from unittest.mock import patch
 
 import pytest
 from apps.accounts.models import User
+from apps.problems.models import Problem
 from apps.submissions.models import Submission
 from apps.submissions.producer import KafkaPublishError
 from common.enums import ProgrammingLanguage, SubmissionStatus
@@ -22,9 +23,20 @@ def api_client(db):
 
 
 @pytest.fixture
-def submission_payload():
+def problem(db):
+    return Problem.objects.create(
+        title="Two Sum",
+        slug="two-sum",
+        description="Return two numbers that add up to the target.",
+        difficulty="EASY",
+        is_published=True,
+    )
+
+
+@pytest.fixture
+def submission_payload(problem):
     return {
-        "problem_id": 101,
+        "problem_id": problem.id,
         "language": ProgrammingLanguage.PYTHON,
         "code": 'print("Hello Algostar")',
     }
