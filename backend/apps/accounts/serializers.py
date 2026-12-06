@@ -13,8 +13,8 @@ class RegistrationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = get_user_model()
-        fields = ("id", "email", "password")
-        read_only_fields = ("id",)
+        fields = ("id", "email", "password", "theme")
+        read_only_fields = ("id", "theme")
 
     def validate_email(self, value):
         value = value.strip().lower()
@@ -41,3 +41,10 @@ class EmailTokenObtainPairSerializer(TokenObtainPairSerializer):
         if isinstance(email, str):
             attrs[self.username_field] = email.strip().lower()
         return super().validate(attrs)
+
+
+class UserProfileSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = get_user_model()
+        fields = ("id", "email", "theme")
+        read_only_fields = ("id", "email")

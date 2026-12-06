@@ -33,6 +33,7 @@ import { DifficultyBadge } from "../components/DifficultyBadge";
 import { RetentionBadge } from "../components/RetentionBadge";
 import { StatusBadge } from "../components/StatusBadge";
 import { useAuth } from "../context/AuthContext";
+import { useTheme } from "../context/ThemeContext";
 import type {
   Problem,
   ProgrammingLanguage,
@@ -67,6 +68,7 @@ function loadDraftCode(slug: string, language: ProgrammingLanguage): string {
 export function ProblemPage() {
   const { slug = "" } = useParams<{ slug: string }>();
   const { isAuthenticated } = useAuth();
+  const { theme } = useTheme();
   const location = useLocation();
 
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -738,7 +740,7 @@ export function ProblemPage() {
             <CodeMirror
               value={code}
               height="100%"
-              theme={oneDark}
+              theme={theme === "dark" ? oneDark : "light"}
               extensions={editorExtensions}
               onChange={handleCodeChange}
               basicSetup={{

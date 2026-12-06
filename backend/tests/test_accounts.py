@@ -4,7 +4,7 @@ import pytest
 from apps.accounts.models import User
 from apps.problems.models import Problem
 from apps.submissions.models import Submission
-from common.enums import ProgrammingLanguage
+from common.enums import ProgrammingLanguage, ThemePreference
 from django.urls import reverse
 from rest_framework.test import APIClient
 
@@ -33,9 +33,11 @@ def test_register_user_normalizes_email_and_hashes_password(api_client):
 
     assert response.status_code == 201
     assert response.data["email"] == "new.user@example.com"
+    assert response.data["theme"] == ThemePreference.DARK
     assert "password" not in response.data
 
     created_user = User.objects.get(email="new.user@example.com")
+    assert created_user.theme == ThemePreference.DARK
     assert created_user.check_password(password)
     assert created_user.password != password
 
@@ -204,3 +206,68 @@ def test_access_token_authenticates_submission_creation(api_client, user):
 
     assert response.status_code == 202
     assert Submission.objects.get(id=response.data["id"]).user == user
+
+
+@pytest.mark.django_db
+def test_account_me_requires_authentication(api_client):
+    get_res = api_client.get(reverse("account-me"))
+    patch_res = api_client.patch(
+        reverse("account-me"),
+        {"theme": ThemePreference.LIGHT},
+        format="json",
+    )
+
+    assert get_res.status_code == 401
+    assert patch_res.status_code == 401
+
+
+@pytest.mark.django_db
+def test_account_me_returns_and_persists_user_theme(api_client, user):
+    api_client.force_authenticate(user=user)
+
+    get_res = api_client.get(reverse("account-me"))
+    assert get_res.status_code == 200
+    assert get_res.data == {
+        "id": user.id,
+        "email": user.email,
+        "theme": ThemePreference.DARK,
+    }
+
+    patch_light = api_client.patch(
+        reverse("account-me"),
+        {"theme": ThemePreference.LIGHT, "email": "hijack@example.com"},
+        format="json",
+    )
+    assert patch_light.status_code == 200
+    assert patch_light.data["theme"] == ThemePreference.LIGHT
+    assert patch_light.data["email"] == user.email
+
+    user.refresh_from_db()
+    assert user.theme == ThemePreference.LIGHT
+    assert user.email == "jwt@example.com"
+
+    patch_dark = api_client.patch(
+        reverse("account-me"),
+        {"theme": ThemePreference.DARK},
+        format="json",
+    )
+    assert patch_dark.status_code == 200
+    user.refresh_from_db()
+    assert user.theme == ThemePreference.DARK
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("bad_theme", ["neon", "", None])
+def test_account_me_rejects_invalid_theme(api_client, user, bad_theme):
+    api_client.force_authenticate(user=user)
+
+    res = api_client.patch(
+        reverse("account-me"),
+        {"theme": bad_theme},
+        format="json",
+    )
+
+    assert res.status_code == 400
+    assert "theme" in res.data
+    user.refresh_from_db()
+    assert user.theme == ThemePreference.DARK

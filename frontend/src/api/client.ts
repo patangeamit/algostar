@@ -6,7 +6,9 @@ import type {
   RegisteredUser,
   RetentionSummary,
   SubmissionDetail,
+  ThemeMode,
   TokenPair,
+  UserProfile,
 } from "../types/api";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
@@ -190,6 +192,18 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ email, password }),
     }),
+
+  getMe: () => request<UserProfile>("/api/accounts/me/", {}, { auth: true }),
+
+  updateTheme: (theme: ThemeMode) =>
+    request<UserProfile>(
+      "/api/accounts/me/",
+      {
+        method: "PATCH",
+        body: JSON.stringify({ theme }),
+      },
+      { auth: true },
+    ),
 
   listProblems: (params?: {
     page?: number;

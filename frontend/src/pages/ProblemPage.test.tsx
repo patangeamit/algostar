@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../context/AuthContext";
+import { ThemeProvider } from "../context/ThemeContext";
 import { ProblemPage } from "../pages/ProblemPage";
 import { api, ApiError, tokenStorage } from "../api/client";
 import type { Problem, SubmissionDetail } from "../types/api";
@@ -10,13 +11,16 @@ import type { Problem, SubmissionDetail } from "../types/api";
 vi.mock("@uiw/react-codemirror", () => ({
   default: ({
     value,
+    theme,
     onChange,
   }: {
     value: string;
+    theme?: unknown;
     onChange: (val: string) => void;
   }) => (
     <textarea
       aria-label="Code editor"
+      data-editor-theme={typeof theme === "string" ? theme : "dark-extension"}
       value={value}
       onChange={(e) => onChange(e.target.value)}
     />
@@ -29,6 +33,8 @@ vi.mock("../api/client", async () => {
     ...actual,
     api: {
       ...actual.api,
+      getMe: vi.fn(),
+      updateTheme: vi.fn(),
       getProblem: vi.fn(),
       createSubmission: vi.fn(),
       listSubmissions: vi.fn(),
@@ -64,9 +70,11 @@ function renderWorkspace() {
   return render(
     <MemoryRouter initialEntries={["/problems/coin-change"]}>
       <AuthProvider>
-        <Routes>
-          <Route path="/problems/:slug" element={<ProblemPage />} />
-        </Routes>
+        <ThemeProvider>
+          <Routes>
+            <Route path="/problems/:slug" element={<ProblemPage />} />
+          </Routes>
+        </ThemeProvider>
       </AuthProvider>
     </MemoryRouter>,
   );
@@ -76,6 +84,11 @@ describe("ProblemPage actions", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     tokenStorage.setSession({ access: "tok", refresh: "ref" }, "dev@example.com");
+    vi.mocked(api.getMe).mockResolvedValue({
+      id: 1,
+      email: "dev@example.com",
+      theme: "dark",
+    });
     vi.mocked(api.getProblem).mockResolvedValue(PROBLEM);
     vi.mocked(api.listSubmissions).mockResolvedValue({
       count: 0,
@@ -311,5 +324,19 @@ describe("ProblemPage actions", () => {
 
     await user.click(screen.getByRole("button", { name: /polling\.\.\.|check status/i }));
     expect(await screen.findByText(/solved · 12d left/i)).toBeInTheDocument();
+  });
+
+  it("syncs CodeMirror theme with user light theme preference", async () => {
+    vi.mocked(api.getMe).mockResolvedValue({
+      id: 1,
+      email: "dev@example.com",
+      theme: "light",
+    });
+
+    renderWorkspace();
+    const editor = await screen.findByLabelText("Code editor");
+    await waitFor(() => {
+      expect(editor).toHaveAttribute("data-editor-theme", "light");
+    });
   });
 });

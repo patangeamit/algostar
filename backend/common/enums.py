@@ -26,3 +26,8 @@ class ProgrammingLanguage(models.TextChoices):
     PYTHON = "python", "Python"
     JAVA = "java", "Java"
     CPP = "cpp", "C++"
+
+
+class ThemePreference(models.TextChoices):
+    DARK = "dark", "Dark"
+    LIGHT = "light", "Light"

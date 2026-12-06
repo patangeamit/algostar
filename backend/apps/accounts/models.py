@@ -1,3 +1,4 @@
+from common.enums import ThemePreference
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import models
 
@@ -32,6 +33,11 @@ class UserManager(BaseUserManager):
 class User(AbstractUser):
     username = None
     email = models.EmailField(unique=True)
+    theme = models.CharField(
+        max_length=16,
+        choices=ThemePreference.choices,
+        default=ThemePreference.DARK,
+    )
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []

@@ -1,9 +1,11 @@
-import { Code2, LogOut, User } from "lucide-react";
+import { Code2, LogOut, Moon, Sun, User } from "lucide-react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useTheme } from "../context/ThemeContext";
 
 export function Navbar() {
   const { user, isAuthenticated, logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -38,6 +40,18 @@ export function Navbar() {
       </div>
 
       <div className="navbar__right">
+        <button
+          type="button"
+          className="btn btn--ghost btn--sm"
+          onClick={() => void toggleTheme()}
+          aria-label={
+            theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
+          }
+          title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+        >
+          {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
+        </button>
+
         {isAuthenticated && user ? (
           <>
             <div className="user-pill" title={user.email}>

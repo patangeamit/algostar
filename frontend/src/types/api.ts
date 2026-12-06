@@ -63,6 +63,14 @@ export interface PaginatedResponse<T> {
   results: T[];
 }
 
+export type ThemeMode = "dark" | "light";
+
+export interface UserProfile {
+  id: number;
+  email: string;
+  theme: ThemeMode;
+}
+
 export interface TokenPair {
   access: string;
   refresh: string;
@@ -71,6 +79,7 @@ export interface TokenPair {
 export interface RegisteredUser {
   id: number;
   email: string;
+  theme?: ThemeMode;
 }
 
 export interface SubmissionDetail {
