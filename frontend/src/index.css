@@ -1,5 +1,7 @@
 :root,
 [data-theme="dark"] {
+  color-scheme: dark;
+
   --bg-canvas: #0f1115;
   --bg-surface: #1a1c22;
   --bg-elevated: #23262f;
@@ -27,7 +29,9 @@
   --hard-soft: rgba(255, 55, 95, 0.14);
 
   --success: #2cbb5d;
+  --success-hover: #34d068;
   --success-soft: rgba(44, 187, 93, 0.14);
+  --btn-success-text: #0b1910;
   --danger: #ef4743;
   --danger-soft: rgba(239, 71, 67, 0.14);
   --info: #3b82f6;
@@ -36,6 +40,9 @@
   --alert-danger-text: #fca5a5;
   --alert-info-text: #bfdbfe;
   --alert-warning-text: #fde68a;
+
+  --scrollbar-thumb: #323643;
+  --scrollbar-thumb-hover: #44495a;
 
   --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -47,6 +54,8 @@
 }
 
 [data-theme="light"] {
+  color-scheme: light;
+
   --bg-canvas: #f5f7fa;
   --bg-surface: #ffffff;
   --bg-elevated: #f1f5f9;
@@ -74,7 +83,9 @@
   --hard-soft: rgba(217, 27, 66, 0.12);
 
   --success: #16a34a;
+  --success-hover: #15803d;
   --success-soft: rgba(22, 163, 74, 0.12);
+  --btn-success-text: #ffffff;
   --danger: #dc2626;
   --danger-soft: rgba(220, 38, 38, 0.1);
   --info: #2563eb;
@@ -83,6 +94,9 @@
   --alert-danger-text: #991b1b;
   --alert-info-text: #1e40af;
   --alert-warning-text: #92400e;
+
+  --scrollbar-thumb: #cbd5e1;
+  --scrollbar-thumb-hover: #94a3b8;
 }
 
 * {
@@ -119,6 +133,11 @@ textarea {
 }
 
 /* Custom Scrollbar */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -127,11 +146,11 @@ textarea {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #323643;
+  background: var(--scrollbar-thumb);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #44495a;
+  background: var(--scrollbar-thumb-hover);
 }
 
 /* App Shell */
@@ -272,11 +291,11 @@ textarea {
 
 .btn--success {
   background: var(--success);
-  color: #0b1910;
+  color: var(--btn-success-text);
 }
 
 .btn--success:hover:not(:disabled) {
-  background: #34d068;
+  background: var(--success-hover);
 }
 
 .btn--secondary {
@@ -895,18 +914,31 @@ textarea {
 .editor-container {
   flex: 1;
   min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   background: var(--bg-editor);
 }
 
+.editor-container > div {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
 .editor-container .cm-editor {
+  flex: 1;
+  min-height: 0;
   height: 100%;
   font-family: var(--font-mono);
   font-size: 13.5px;
 }
 
 .editor-container .cm-scroller {
-  overflow: auto;
+  overflow: auto !important;
 }
 
 .console-pane {

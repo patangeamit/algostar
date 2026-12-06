@@ -617,7 +617,7 @@ export function ProblemPage() {
                     {sub.error_output && (
                       <pre
                         className="constraints-box"
-                        style={{ margin: 0, color: "#fca5a5" }}
+                        style={{ margin: 0, color: "var(--alert-danger-text)" }}
                       >
                         {sub.error_output}
                       </pre>
@@ -740,6 +740,7 @@ export function ProblemPage() {
             <CodeMirror
               value={code}
               height="100%"
+              style={{ height: "100%" }}
               theme={theme === "dark" ? oneDark : "light"}
               extensions={editorExtensions}
               onChange={handleCodeChange}
@@ -929,7 +930,7 @@ export function ProblemPage() {
                   {activeSubmission.error_output && (
                     <pre
                       className="constraints-box"
-                      style={{ margin: 0, color: "#fca5a5" }}
+                      style={{ margin: 0, color: "var(--alert-danger-text)" }}
                     >
                       {activeSubmission.error_output}
                     </pre>
