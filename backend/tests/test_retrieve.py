@@ -78,9 +78,7 @@ def test_retrieve_submission_success(api_client, submission):
     assert response.data["problem_id"] == submission.problem_id
     assert response.data["language"] == submission.language
     assert response.data["status"] == SubmissionStatus.QUEUED
-
-    # Source code should not be exposed by the detail endpoint.
-    assert "code" not in response.data
+    assert response.data["code"] == submission.code
 
 
 @pytest.mark.django_db

@@ -77,6 +77,7 @@ export interface SubmissionDetail {
   id: string;
   problem_id: number;
   language: ProgrammingLanguage | string;
+  code?: string;
   status: SubmissionStatus;
   execution_time_ms: number | null;
   memory_usage_kb: number | null;

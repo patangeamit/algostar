@@ -14,6 +14,7 @@ from .producer import KafkaPublishError, publish_submission
 from .serializers import (
     SubmissionCreateSerializer,
     SubmissionDetailSerializer,
+    SubmissionListSerializer,
 )
 
 logger = logging.getLogger(__name__)
@@ -59,7 +60,7 @@ class SubmissionCreateView(APIView):
 
         paginator = self.Pagination()
         page = paginator.paginate_queryset(queryset, request, view=self)
-        serializer = SubmissionDetailSerializer(page, many=True)
+        serializer = SubmissionListSerializer(page, many=True)
         return paginator.get_paginated_response(serializer.data)
 
     def post(self, request):
@@ -98,7 +99,7 @@ class SubmissionCreateView(APIView):
         submission.save(update_fields=["status", "updated_at"])
 
         return Response(
-            SubmissionDetailSerializer(submission).data,
+            SubmissionListSerializer(submission).data,
             status=status.HTTP_202_ACCEPTED,
         )
 

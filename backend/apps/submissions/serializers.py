@@ -39,7 +39,7 @@ class SubmissionCreateSerializer(serializers.ModelSerializer):
         return value
 
 
-class SubmissionDetailSerializer(serializers.ModelSerializer):
+class SubmissionListSerializer(serializers.ModelSerializer):
     problem_id = serializers.IntegerField(source="problem.pk", read_only=True)
 
     class Meta:
@@ -57,3 +57,8 @@ class SubmissionDetailSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         )
+
+
+class SubmissionDetailSerializer(SubmissionListSerializer):
+    class Meta(SubmissionListSerializer.Meta):
+        fields = (*SubmissionListSerializer.Meta.fields, "code")

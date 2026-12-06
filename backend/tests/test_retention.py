@@ -6,7 +6,7 @@ from apps.problems.models import Problem, UserProblemProgress
 from apps.problems.retention import RETENTION_DAYS_BY_DIFFICULTY, record_problem_solved
 from apps.submissions.models import Submission
 from common.enums import ProblemDifficulty, ProgrammingLanguage, SubmissionStatus
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -272,3 +272,204 @@ def test_grade_submission_command_records_retention(user, problems_by_difficulty
     progress = UserProblemProgress.objects.get(user=user, problem=hard)
     assert progress.solve_count == 1
     assert progress.last_submission_id == sub.id
+
+
+@pytest.mark.django_db
+def test_grade_submission_command_non_accepted_and_missing(user, problems_by_difficulty):
+    easy = problems_by_difficulty[ProblemDifficulty.EASY]
+    sub = Submission.objects.create(
+        user=user,
+        problem=easy,
+        language=ProgrammingLanguage.PYTHON,
+        code="print(0)",
+        status=SubmissionStatus.QUEUED,
+    )
+
+    call_command("grade_submission", str(sub.id), status=SubmissionStatus.WRONG_ANSWER)
+    sub.refresh_from_db()
+    assert sub.status == SubmissionStatus.WRONG_ANSWER
+    assert not UserProblemProgress.objects.exists()
+
+    with pytest.raises(CommandError):
+        call_command("grade_submission", "00000000-0000-0000-0000-000000000001")
+
+
+@pytest.mark.django_db
+def test_retention_exact_expiry_boundary_is_due(
+    api_client,
+    user,
+    problems_by_difficulty,
+):
+    now = timezone.now()
+    easy = problems_by_difficulty[ProblemDifficulty.EASY]
+    UserProblemProgress.objects.create(
+        user=user,
+        problem=easy,
+        last_solved_at=now - timedelta(days=20),
+        expires_at=now,
+        solve_count=1,
+    )
+
+    detail_res = api_client.get(reverse("problem-detail", kwargs={"slug": easy.slug}))
+    assert detail_res.status_code == 200
+    assert detail_res.data["retention"]["status"] == "DUE"
+    assert detail_res.data["retention"]["days_remaining"] == 0
+
+
+@pytest.mark.django_db
+def test_resolving_expired_problem_restores_solved_status(
+    api_client,
+    user,
+    problems_by_difficulty,
+):
+    easy = problems_by_difficulty[ProblemDifficulty.EASY]
+    expired_at = timezone.now() - timedelta(days=1)
+    UserProblemProgress.objects.create(
+        user=user,
+        problem=easy,
+        last_solved_at=expired_at - timedelta(days=20),
+        expires_at=expired_at,
+        solve_count=1,
+    )
+
+    due_res = api_client.get(reverse("problem-list"), {"retention": "due"})
+    assert [p["slug"] for p in due_res.data["results"]] == ["easy-task"]
+
+    sub = Submission.objects.create(
+        user=user,
+        problem=easy,
+        language=ProgrammingLanguage.PYTHON,
+        code="print(1)",
+        status=SubmissionStatus.ACCEPTED,
+    )
+    record_problem_solved(sub)
+
+    detail_res = api_client.get(reverse("problem-detail", kwargs={"slug": easy.slug}))
+    assert detail_res.status_code == 200
+    assert detail_res.data["retention"]["status"] == "SOLVED"
+    assert detail_res.data["retention"]["solve_count"] == 2
+    assert detail_res.data["retention"]["days_remaining"] == 20
+
+    due_after = api_client.get(reverse("problem-list"), {"retention": "due"})
+    assert due_after.data["results"] == []
+
+
+@pytest.mark.django_db
+def test_retention_isolation_and_unpublished_exclusion(
+    api_client,
+    user,
+    other_user,
+    problems_by_difficulty,
+):
+    now = timezone.now()
+    draft = Problem.objects.create(
+        title="Secret Draft",
+        slug="secret-draft",
+        description="Hidden.",
+        difficulty=ProblemDifficulty.EASY,
+        is_published=False,
+    )
+    UserProblemProgress.objects.create(
+        user=user,
+        problem=draft,
+        last_solved_at=now,
+        expires_at=now + timedelta(days=20),
+        solve_count=1,
+    )
+    UserProblemProgress.objects.create(
+        user=other_user,
+        problem=problems_by_difficulty[ProblemDifficulty.MEDIUM],
+        last_solved_at=now,
+        expires_at=now + timedelta(days=12),
+        solve_count=1,
+    )
+
+    summary_res = api_client.get(reverse("problem-retention-summary"))
+    assert summary_res.status_code == 200
+    assert summary_res.data["total_problems"] == 3
+    assert summary_res.data["solved_count"] == 0
+    assert summary_res.data["due_count"] == 0
+    assert summary_res.data["unsolved_count"] == 3
+    assert summary_res.data["retention_rate"] == 0.0
+
+    other_client = APIClient()
+    other_client.force_authenticate(user=other_user)
+    other_summary = other_client.get(reverse("problem-retention-summary"))
+    assert other_summary.data["solved_count"] == 1
+    assert other_summary.data["unsolved_count"] == 2
+    assert other_summary.data["retention_rate"] == 100.0
+
+
+@pytest.mark.django_db
+def test_retention_combined_filters_and_ordering_validation(
+    api_client,
+    user,
+    problems_by_difficulty,
+):
+    now = timezone.now()
+    easy = problems_by_difficulty[ProblemDifficulty.EASY]
+    easy.tags = ["arrays"]
+    easy.save(update_fields=["tags"])
+
+    UserProblemProgress.objects.create(
+        user=user,
+        problem=easy,
+        last_solved_at=now,
+        expires_at=now + timedelta(days=20),
+        solve_count=1,
+    )
+    UserProblemProgress.objects.create(
+        user=user,
+        problem=problems_by_difficulty[ProblemDifficulty.HARD],
+        last_solved_at=now,
+        expires_at=now + timedelta(days=7),
+        solve_count=1,
+    )
+
+    combined = api_client.get(
+        reverse("problem-list"),
+        {"difficulty": "easy", "retention": "solved", "tags": "arrays"},
+    )
+    assert combined.status_code == 200
+    assert [p["slug"] for p in combined.data["results"]] == ["easy-task"]
+
+    desc_order = api_client.get(reverse("problem-list"), {"ordering": "-expires_at"})
+    assert desc_order.status_code == 200
+    assert [p["slug"] for p in desc_order.data["results"]] == [
+        "easy-task",
+        "hard-task",
+        "medium-task",
+    ]
+
+    bad_order = api_client.get(reverse("problem-list"), {"ordering": "nonexistent"})
+    assert bad_order.status_code == 400
+
+
+@pytest.mark.django_db
+def test_problem_list_avoids_n_plus_1_queries_for_retention(
+    api_client,
+    user,
+    django_assert_num_queries,
+):
+    now = timezone.now()
+    for idx in range(5):
+        problem = Problem.objects.create(
+            title=f"Problem {idx}",
+            slug=f"problem-{idx}",
+            description="Body",
+            difficulty=ProblemDifficulty.EASY,
+            is_published=True,
+        )
+        UserProblemProgress.objects.create(
+            user=user,
+            problem=problem,
+            last_solved_at=now,
+            expires_at=now + timedelta(days=20),
+            solve_count=1,
+        )
+
+    # Constant query count: count + problems + sample test_cases prefetch + user_progress prefetch
+    with django_assert_num_queries(4):
+        res = api_client.get(reverse("problem-list"))
+    assert res.status_code == 200
+    assert len(res.data["results"]) == 5

@@ -16,6 +16,7 @@ import {
   ArrowLeft,
   Check,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   Copy,
   FileText,
@@ -88,6 +89,16 @@ export function ProblemPage() {
   const [submissions, setSubmissions] = useState<SubmissionDetail[]>([]);
   const [submissionsLoading, setSubmissionsLoading] = useState(false);
   const [submissionsError, setSubmissionsError] = useState<string | null>(null);
+  const [expandedSubmissionIds, setExpandedSubmissionIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [submissionDetails, setSubmissionDetails] = useState<
+    Record<string, SubmissionDetail>
+  >({});
+  const [loadingDetailIds, setLoadingDetailIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [detailErrors, setDetailErrors] = useState<Record<string, string>>({});
 
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
@@ -104,6 +115,9 @@ export function ProblemPage() {
     setActiveCaseIndex(0);
     setActiveSubmission(null);
     setSubmitError(null);
+    setExpandedSubmissionIds(new Set());
+    setSubmissionDetails({});
+    setDetailErrors({});
 
     api
       .getProblem(slug)
@@ -290,6 +304,52 @@ export function ProblemPage() {
       window.setTimeout(() => setCopiedKey(null), 1500);
     } catch {
       // Clipboard unavailable
+    }
+  };
+
+  const handleToggleSubmissionExpand = async (sub: SubmissionDetail) => {
+    const isAlreadyExpanded = expandedSubmissionIds.has(sub.id);
+    setExpandedSubmissionIds((prev) => {
+      const next = new Set(prev);
+      if (isAlreadyExpanded) {
+        next.delete(sub.id);
+      } else {
+        next.add(sub.id);
+      }
+      return next;
+    });
+
+    if (isAlreadyExpanded) {
+      return;
+    }
+
+    const cached = submissionDetails[sub.id];
+    if (cached?.code !== undefined || sub.code !== undefined) {
+      return;
+    }
+
+    setLoadingDetailIds((prev) => new Set(prev).add(sub.id));
+    setDetailErrors((prev) => {
+      const next = { ...prev };
+      delete next[sub.id];
+      return next;
+    });
+
+    try {
+      const detail = await api.getSubmission(sub.id);
+      setSubmissionDetails((prev) => ({ ...prev, [sub.id]: detail }));
+    } catch (err) {
+      setDetailErrors((prev) => ({
+        ...prev,
+        [sub.id]:
+          err instanceof ApiError ? err.message : "Failed to load submission code.",
+      }));
+    } finally {
+      setLoadingDetailIds((prev) => {
+        const next = new Set(prev);
+        next.delete(sub.id);
+        return next;
+      });
     }
   };
 
@@ -498,42 +558,128 @@ export function ProblemPage() {
                   Refresh
                 </button>
               </div>
-              {submissions.map((sub) => (
-                <div key={sub.id} className="submission-row">
-                  <div className="submission-row__top">
-                    <StatusBadge status={sub.status} />
-                    <span
-                      style={{
-                        fontSize: 12,
-                        color: "var(--text-muted)",
-                        fontFamily: "var(--font-mono)",
-                      }}
-                    >
-                      {sub.language}
-                    </span>
-                  </div>
-                  <div className="submission-row__meta">
-                    <span>
-                      Cases: {sub.test_cases_passed}/{sub.total_test_cases}
-                    </span>
-                    {sub.execution_time_ms !== null && (
-                      <span>Runtime: {sub.execution_time_ms} ms</span>
+              {submissions.map((sub) => {
+                const isExpanded = expandedSubmissionIds.has(sub.id);
+                const detail = submissionDetails[sub.id];
+                const resolvedCode = detail?.code ?? sub.code;
+                const isLoadingDetail = loadingDetailIds.has(sub.id);
+                const detailError = detailErrors[sub.id];
+
+                return (
+                  <div key={sub.id} className="submission-row">
+                    <div className="submission-row__top">
+                      <StatusBadge status={sub.status} />
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <span
+                          style={{
+                            fontSize: 12,
+                            color: "var(--text-muted)",
+                            fontFamily: "var(--font-mono)",
+                          }}
+                        >
+                          {sub.language}
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--sm"
+                          style={{ padding: "3px 6px" }}
+                          aria-expanded={isExpanded}
+                          aria-label={
+                            isExpanded
+                              ? "Collapse submission code"
+                              : "Expand submission code"
+                          }
+                          title={isExpanded ? "Hide code" : "View submitted code"}
+                          onClick={() => void handleToggleSubmissionExpand(sub)}
+                        >
+                          {isExpanded ? (
+                            <ChevronDown size={15} />
+                          ) : (
+                            <ChevronRight size={15} />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                    <div className="submission-row__meta">
+                      <span>
+                        Cases: {sub.test_cases_passed}/{sub.total_test_cases}
+                      </span>
+                      {sub.execution_time_ms !== null && (
+                        <span>Runtime: {sub.execution_time_ms} ms</span>
+                      )}
+                      {sub.memory_usage_kb !== null && (
+                        <span>Memory: {sub.memory_usage_kb} KB</span>
+                      )}
+                      <span>{new Date(sub.created_at).toLocaleString()}</span>
+                    </div>
+                    {sub.error_output && (
+                      <pre
+                        className="constraints-box"
+                        style={{ margin: 0, color: "#fca5a5" }}
+                      >
+                        {sub.error_output}
+                      </pre>
                     )}
-                    {sub.memory_usage_kb !== null && (
-                      <span>Memory: {sub.memory_usage_kb} KB</span>
+
+                    {isExpanded && (
+                      <div className="submission-code-panel">
+                        {isLoadingDetail ? (
+                          <div
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 8,
+                              color: "var(--text-secondary)",
+                              fontSize: 12.5,
+                            }}
+                          >
+                            <Loader2 size={14} className="spin" />
+                            <span>Loading submitted code...</span>
+                          </div>
+                        ) : detailError ? (
+                          <div className="alert alert--danger">
+                            <AlertCircle size={14} />
+                            <span>{detailError}</span>
+                          </div>
+                        ) : resolvedCode !== undefined ? (
+                          <>
+                            <div className="submission-code-panel__header">
+                              <span>
+                                {sub.status === "ACCEPTED"
+                                  ? "Accepted Code"
+                                  : "Submitted Code"}
+                              </span>
+                              <button
+                                type="button"
+                                className="btn btn--ghost btn--sm"
+                                style={{ padding: "2px 6px", fontSize: 11.5 }}
+                                onClick={() =>
+                                  void handleCopy(resolvedCode, `sub-${sub.id}`)
+                                }
+                              >
+                                {copiedKey === `sub-${sub.id}` ? (
+                                  <>
+                                    <Check size={12} color="var(--success)" />
+                                    Copied
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy size={12} />
+                                    Copy code
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                            <pre className="submission-code-block">
+                              <code>{resolvedCode}</code>
+                            </pre>
+                          </>
+                        ) : null}
+                      </div>
                     )}
-                    <span>{new Date(sub.created_at).toLocaleString()}</span>
                   </div>
-                  {sub.error_output && (
-                    <pre
-                      className="constraints-box"
-                      style={{ margin: 0, color: "#fca5a5" }}
-                    >
-                      {sub.error_output}
-                    </pre>
-                  )}
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

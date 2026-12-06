@@ -169,4 +169,54 @@ describe("HomePage actions", () => {
       );
     });
   });
+
+  it("supports Solved and Unsolved retention filters and renders unsolved rows", async () => {
+    const user = userEvent.setup();
+    tokenStorage.setSession({ access: "tok", refresh: "ref" }, "user@example.com");
+    vi.mocked(api.listProblems).mockResolvedValue({
+      count: 1,
+      next: null,
+      previous: null,
+      results: [
+        {
+          ...SAMPLE_PROBLEMS[0],
+          id: 3,
+          title: "Merge Intervals",
+          slug: "merge-intervals",
+          retention: {
+            status: "UNSOLVED",
+            last_solved_at: null,
+            expires_at: null,
+            solve_count: 0,
+            retention_days: 12,
+            days_remaining: null,
+          },
+        },
+      ],
+    });
+
+    renderHome();
+    await screen.findByText("Merge Intervals");
+
+    const table = screen.getByRole("table");
+    expect(within(table).getByText("—")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^solve$/i })).toHaveAttribute(
+      "href",
+      "/problems/merge-intervals",
+    );
+
+    await user.click(screen.getByRole("button", { name: "Solved" }));
+    await waitFor(() => {
+      expect(api.listProblems).toHaveBeenLastCalledWith(
+        expect.objectContaining({ retention: "solved", page: 1 }),
+      );
+    });
+
+    await user.click(screen.getByRole("button", { name: "Unsolved" }));
+    await waitFor(() => {
+      expect(api.listProblems).toHaveBeenLastCalledWith(
+        expect.objectContaining({ retention: "unsolved", page: 1 }),
+      );
+    });
+  });
 });

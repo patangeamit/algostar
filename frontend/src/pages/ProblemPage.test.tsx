@@ -188,4 +188,128 @@ describe("ProblemPage actions", () => {
       await screen.findByText(/unable to queue submission \(submission id: sub-503\)/i),
     ).toBeInTheDocument();
   });
+
+  it("expands a submission card to fetch and display accepted code, caches it, and handles detail errors", async () => {
+    const user = userEvent.setup();
+    const acceptedSummary: SubmissionDetail = {
+      id: "sub-acc-1",
+      problem_id: 10,
+      language: "python",
+      status: "ACCEPTED",
+      execution_time_ms: 14,
+      memory_usage_kb: 12000,
+      error_output: "",
+      test_cases_passed: 4,
+      total_test_cases: 4,
+      created_at: "2026-12-06T12:00:00Z",
+      updated_at: "2026-12-06T12:00:01Z",
+    };
+    const failedSummary: SubmissionDetail = {
+      id: "sub-err-2",
+      problem_id: 10,
+      language: "python",
+      status: "WRONG_ANSWER",
+      execution_time_ms: 10,
+      memory_usage_kb: 11000,
+      error_output: "Expected 3, got 2",
+      test_cases_passed: 2,
+      total_test_cases: 4,
+      created_at: "2026-12-06T11:55:00Z",
+      updated_at: "2026-12-06T11:55:01Z",
+    };
+
+    vi.mocked(api.listSubmissions).mockResolvedValue({
+      count: 2,
+      next: null,
+      previous: null,
+      results: [acceptedSummary, failedSummary],
+    });
+    vi.mocked(api.getSubmission)
+      .mockResolvedValueOnce({
+        ...acceptedSummary,
+        code: "def coin_change():\n    return 3",
+      })
+      .mockRejectedValueOnce(new ApiError("Could not fetch code", 500, {}));
+
+    renderWorkspace();
+    await screen.findByText(/10\. Coin Change/);
+
+    await user.click(screen.getByRole("button", { name: /submissions/i }));
+    await screen.findByText(/cases: 4\/4/i);
+
+    const expandButtons = screen.getAllByRole("button", {
+      name: /expand submission code/i,
+    });
+    expect(expandButtons).toHaveLength(2);
+
+    // Expand accepted submission card -> fetches detail and shows code in same panel
+    await user.click(expandButtons[0]);
+    expect(await screen.findByText(/accepted code/i)).toBeInTheDocument();
+    expect(screen.getByText(/def coin_change\(\):/)).toBeInTheDocument();
+    expect(api.getSubmission).toHaveBeenCalledWith("sub-acc-1");
+
+    // Collapse and re-expand -> uses cached code without re-fetching
+    await user.click(
+      screen.getByRole("button", { name: /collapse submission code/i }),
+    );
+    expect(screen.queryByText(/def coin_change\(\):/)).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getAllByRole("button", { name: /expand submission code/i })[0],
+    );
+    expect(screen.getByText(/def coin_change\(\):/)).toBeInTheDocument();
+    expect(api.getSubmission).toHaveBeenCalledTimes(1);
+
+    // Expanding second submission when detail fetch fails shows inline error
+    await user.click(
+      screen.getByRole("button", { name: /expand submission code/i }),
+    );
+    expect(await screen.findByText(/could not fetch code/i)).toBeInTheDocument();
+  });
+
+  it("updates retention badge in header when refreshed submission is ACCEPTED", async () => {
+    const user = userEvent.setup();
+    const queuedSub: SubmissionDetail = {
+      id: "sub-ret-1",
+      problem_id: 10,
+      language: "python",
+      status: "QUEUED",
+      execution_time_ms: null,
+      memory_usage_kb: null,
+      error_output: "",
+      test_cases_passed: 0,
+      total_test_cases: 4,
+      created_at: "2026-12-06T12:00:00Z",
+      updated_at: "2026-12-06T12:00:00Z",
+    };
+
+    vi.mocked(api.getProblem)
+      .mockResolvedValueOnce(PROBLEM)
+      .mockResolvedValueOnce({
+        ...PROBLEM,
+        retention: {
+          status: "SOLVED",
+          last_solved_at: "2026-12-06T12:00:05Z",
+          expires_at: "2026-12-18T12:00:05Z",
+          solve_count: 2,
+          retention_days: 12,
+          days_remaining: 12,
+        },
+      });
+    vi.mocked(api.createSubmission).mockResolvedValue(queuedSub);
+    vi.mocked(api.getSubmission).mockResolvedValue({
+      ...queuedSub,
+      status: "ACCEPTED",
+      test_cases_passed: 4,
+    });
+
+    renderWorkspace();
+    expect(await screen.findByText(/due for revision/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /^submit$/i }));
+    await screen.findByText("Queued");
+
+    await user.click(screen.getByRole("button", { name: /polling\.\.\.|check status/i }));
+    expect(await screen.findByText(/solved · 12d left/i)).toBeInTheDocument();
+  });
 });
