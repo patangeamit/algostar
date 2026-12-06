@@ -4,6 +4,7 @@ import type {
   PaginatedResponse,
   Problem,
   RegisteredUser,
+  RetentionSummary,
   SubmissionDetail,
   TokenPair,
 } from "../types/api";
@@ -195,12 +196,16 @@ export const api = {
     page_size?: number;
     difficulty?: string;
     tags?: string;
+    retention?: string;
+    ordering?: string;
   }) => {
     const search = new URLSearchParams();
     if (params?.page) search.set("page", String(params.page));
     if (params?.page_size) search.set("page_size", String(params.page_size));
     if (params?.difficulty) search.set("difficulty", params.difficulty);
     if (params?.tags) search.set("tags", params.tags);
+    if (params?.retention) search.set("retention", params.retention);
+    if (params?.ordering) search.set("ordering", params.ordering);
     const qs = search.toString();
     return request<PaginatedResponse<Problem>>(
       `/api/problems/${qs ? `?${qs}` : ""}`,
@@ -208,6 +213,9 @@ export const api = {
       { auth: true },
     );
   },
+
+  getRetentionSummary: () =>
+    request<RetentionSummary>("/api/problems/retention-summary/", {}, { auth: true }),
 
   getProblem: (slug: string) =>
     request<Problem>(

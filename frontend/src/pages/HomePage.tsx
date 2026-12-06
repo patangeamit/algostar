@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   ArrowRight,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Loader2,
@@ -13,16 +12,26 @@ import {
 import { Link } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import { DifficultyBadge } from "../components/DifficultyBadge";
+import { RetentionBadge } from "../components/RetentionBadge";
 import { useAuth } from "../context/AuthContext";
 import type { Problem, ProblemDifficulty } from "../types/api";
 
 const PAGE_SIZE = 20;
+
+type RetentionFilter = "" | "due" | "solved" | "unsolved";
 
 const DIFFICULTIES: Array<{ label: string; value: "" | ProblemDifficulty }> = [
   { label: "All", value: "" },
   { label: "Easy", value: "EASY" },
   { label: "Medium", value: "MEDIUM" },
   { label: "Hard", value: "HARD" },
+];
+
+const RETENTION_FILTERS: Array<{ label: string; value: RetentionFilter }> = [
+  { label: "All", value: "" },
+  { label: "Due", value: "due" },
+  { label: "Solved", value: "solved" },
+  { label: "Unsolved", value: "unsolved" },
 ];
 
 export function HomePage() {
@@ -35,10 +44,10 @@ export function HomePage() {
   const [page, setPage] = useState(1);
 
   const [difficulty, setDifficulty] = useState<"" | ProblemDifficulty>("");
+  const [retention, setRetention] = useState<RetentionFilter>("");
   const [selectedTag, setSelectedTag] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
 
-  const [solvedIds, setSolvedIds] = useState<Set<number>>(new Set());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -61,6 +70,7 @@ export function HomePage() {
         page_size: PAGE_SIZE,
         difficulty: difficulty || undefined,
         tags: selectedTag || undefined,
+        retention: retention || undefined,
       });
       setProblems(data.results);
       setTotalCount(data.count);
@@ -76,33 +86,11 @@ export function HomePage() {
     } finally {
       setLoading(false);
     }
-  }, [isAuthenticated, page, difficulty, selectedTag]);
+  }, [isAuthenticated, page, difficulty, selectedTag, retention]);
 
   useEffect(() => {
     void fetchProblems();
   }, [fetchProblems]);
-
-  useEffect(() => {
-    if (!isAuthenticated) {
-      setSolvedIds(new Set());
-      return;
-    }
-
-    let cancelled = false;
-    api
-      .listSubmissions({ status: "ACCEPTED", page_size: 100 })
-      .then((res) => {
-        if (cancelled) return;
-        setSolvedIds(new Set(res.results.map((item) => item.problem_id)));
-      })
-      .catch(() => {
-        // Non-critical decoration; ignore errors here
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isAuthenticated]);
 
   const availableTags = useMemo(() => {
     const set = new Set<string>();
@@ -125,20 +113,15 @@ export function HomePage() {
     );
   }, [problems, searchQuery]);
 
-  const difficultyCounts = useMemo(() => {
-    return problems.reduce(
-      (acc, p) => {
-        acc[p.difficulty] += 1;
-        return acc;
-      },
-      { EASY: 0, MEDIUM: 0, HARD: 0 },
-    );
-  }, [problems]);
-
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
 
   const handleSelectDifficulty = (value: "" | ProblemDifficulty) => {
     setDifficulty(value);
+    setPage(1);
+  };
+
+  const handleSelectRetention = (value: RetentionFilter) => {
+    setRetention(value);
     setPage(1);
   };
 
@@ -149,12 +132,15 @@ export function HomePage() {
 
   const handleClearFilters = () => {
     setDifficulty("");
+    setRetention("");
     setSelectedTag("");
     setSearchQuery("");
     setPage(1);
   };
 
-  const hasActiveFilters = Boolean(difficulty || selectedTag || searchQuery.trim());
+  const hasActiveFilters = Boolean(
+    difficulty || retention || selectedTag || searchQuery.trim(),
+  );
 
   if (!isAuthenticated) {
     return (
@@ -163,7 +149,7 @@ export function HomePage() {
           <div>
             <h1 className="home-hero__title">Problem Set</h1>
             <p className="home-hero__subtitle">
-              Practice algorithms, write code in Python, C++, or Java, and track your submissions.
+              Practice algorithms, write code in Python, C++, or Java, and track your retention.
             </p>
           </div>
         </section>
@@ -217,41 +203,8 @@ export function HomePage() {
         <div>
           <h1 className="home-hero__title">Problem Set</h1>
           <p className="home-hero__subtitle">
-            Practice algorithms, write code in Python, C++, or Java, and track your submissions.
+            Practice algorithms, keep solved problems fresh, and re-solve due problems on time.
           </p>
-        </div>
-
-        {!isAuthenticated && (
-          <Link to="/login" className="btn btn--secondary btn--sm">
-            Sign in to track &amp; submit solutions
-          </Link>
-        )}
-      </section>
-
-      <section className="stats-grid" aria-label="Problem summary">
-        <div className="stat-card">
-          <span className="stat-card__label">Matching Problems</span>
-          <span className="stat-card__value">{totalCount}</span>
-        </div>
-        <div className="stat-card">
-          <span className="stat-card__label">Solved (Accepted)</span>
-          <span className="stat-card__value" style={{ color: "var(--success)" }}>
-            {isAuthenticated ? solvedIds.size : "—"}
-          </span>
-        </div>
-        <div className="stat-card">
-          <span className="stat-card__label">Easy / Medium (Page)</span>
-          <span className="stat-card__value">
-            <span style={{ color: "var(--easy)" }}>{difficultyCounts.EASY}</span>
-            <span style={{ color: "var(--text-muted)", margin: "0 6px" }}>/</span>
-            <span style={{ color: "var(--medium)" }}>{difficultyCounts.MEDIUM}</span>
-          </span>
-        </div>
-        <div className="stat-card">
-          <span className="stat-card__label">Hard (Page)</span>
-          <span className="stat-card__value" style={{ color: "var(--hard)" }}>
-            {difficultyCounts.HARD}
-          </span>
         </div>
       </section>
 
@@ -275,6 +228,19 @@ export function HomePage() {
               type="button"
               className={`pill-btn ${difficulty === item.value ? "pill-btn--active" : ""}`}
               onClick={() => handleSelectDifficulty(item.value)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="difficulty-pills" role="group" aria-label="Retention filter">
+          {RETENTION_FILTERS.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              className={`pill-btn ${retention === item.value ? "pill-btn--active" : ""}`}
+              onClick={() => handleSelectRetention(item.value)}
             >
               {item.label}
             </button>
@@ -354,7 +320,7 @@ export function HomePage() {
           <table className="problems-table">
             <thead>
               <tr>
-                <th style={{ width: 56 }}>Status</th>
+                <th style={{ width: 120 }}>Status</th>
                 <th style={{ width: 64 }}>#</th>
                 <th>Title</th>
                 <th>Tags</th>
@@ -363,63 +329,52 @@ export function HomePage() {
               </tr>
             </thead>
             <tbody>
-              {filteredProblems.map((problem) => {
-                const isSolved = solvedIds.has(problem.id);
-                return (
-                  <tr key={problem.id}>
-                    <td>
-                      {isSolved ? (
-                        <CheckCircle2
-                          size={17}
-                          color="var(--success)"
-                          aria-label="Solved"
-                        />
-                      ) : (
-                        <span style={{ color: "var(--text-muted)" }}>—</span>
-                      )}
-                    </td>
-                    <td style={{ color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
-                      {problem.id}
-                    </td>
-                    <td>
-                      <Link
-                        to={`/problems/${problem.slug}`}
-                        className="problem-title-link"
-                      >
-                        {problem.title}
-                      </Link>
-                    </td>
-                    <td>
-                      <div className="tags-row">
-                        {problem.tags.map((tag) => (
-                          <button
-                            key={tag}
-                            type="button"
-                            className={`tag-chip ${
-                              selectedTag === tag ? "tag-chip--active" : ""
-                            }`}
-                            onClick={() => handleToggleTag(tag)}
-                          >
-                            {tag}
-                          </button>
-                        ))}
-                      </div>
-                    </td>
-                    <td>
-                      <DifficultyBadge difficulty={problem.difficulty} />
-                    </td>
-                    <td style={{ textAlign: "right" }}>
-                      <Link
-                        to={`/problems/${problem.slug}`}
-                        className="btn btn--secondary btn--sm"
-                      >
-                        Solve
-                        <ArrowRight size={13} />
-                      </Link>
-                    </td>
-                  </tr>
-                );
-              })}
+              {filteredProblems.map((problem) => (
+                <tr key={problem.id}>
+                  <td>
+                    <RetentionBadge retention={problem.retention} compact />
+                  </td>
+                  <td style={{ color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
+                    {problem.id}
+                  </td>
+                  <td>
+                    <Link
+                      to={`/problems/${problem.slug}`}
+                      className="problem-title-link"
+                    >
+                      {problem.title}
+                    </Link>
+                  </td>
+                  <td>
+                    <div className="tags-row">
+                      {problem.tags.map((tag) => (
+                        <button
+                          key={tag}
+                          type="button"
+                          className={`tag-chip ${
+                            selectedTag === tag ? "tag-chip--active" : ""
+                          }`}
+                          onClick={() => handleToggleTag(tag)}
+                        >
+                          {tag}
+                        </button>
+                      ))}
+                    </div>
+                  </td>
+                  <td>
+                    <DifficultyBadge difficulty={problem.difficulty} />
+                  </td>
+                  <td style={{ textAlign: "right" }}>
+                    <Link
+                      to={`/problems/${problem.slug}`}
+                      className="btn btn--secondary btn--sm"
+                    >
+                      {problem.retention?.status === "DUE" ? "Revise" : "Solve"}
+                      <ArrowRight size={13} />
+                    </Link>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         )}

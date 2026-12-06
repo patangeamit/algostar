@@ -1,5 +1,25 @@
 export type ProblemDifficulty = "EASY" | "MEDIUM" | "HARD";
 
+export type RetentionStatus = "UNSOLVED" | "SOLVED" | "DUE";
+
+export interface ProblemRetention {
+  status: RetentionStatus;
+  last_solved_at: string | null;
+  expires_at: string | null;
+  solve_count: number;
+  retention_days: number;
+  days_remaining: number | null;
+}
+
+export interface RetentionSummary {
+  total_problems: number;
+  solved_count: number;
+  due_count: number;
+  unsolved_count: number;
+  retention_rate: number;
+  retention_days_by_difficulty: Record<ProblemDifficulty, number>;
+}
+
 export type ProgrammingLanguage = "python" | "java" | "cpp";
 
 export type SubmissionStatus =
@@ -33,6 +53,7 @@ export interface Problem {
   tags: string[];
   is_published: boolean;
   sample_test_cases: SampleTestCase[];
+  retention?: ProblemRetention;
 }
 
 export interface PaginatedResponse<T> {

@@ -29,6 +29,7 @@ import {
 import { Link, useLocation, useParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import { DifficultyBadge } from "../components/DifficultyBadge";
+import { RetentionBadge } from "../components/RetentionBadge";
 import { StatusBadge } from "../components/StatusBadge";
 import { useAuth } from "../context/AuthContext";
 import type {
@@ -201,6 +202,9 @@ export function ProblemPage() {
           setPolling(false);
           window.clearInterval(timer);
           void fetchProblemSubmissions();
+          if (latest.status === "ACCEPTED") {
+            void api.getProblem(slug).then(setProblem).catch(() => {});
+          }
         } else if (attempts >= maxAttempts) {
           setPolling(false);
           window.clearInterval(timer);
@@ -271,6 +275,9 @@ export function ProblemPage() {
       const latest = await api.getSubmission(activeSubmission.id);
       setActiveSubmission(latest);
       void fetchProblemSubmissions();
+      if (latest.status === "ACCEPTED") {
+        void api.getProblem(slug).then(setProblem).catch(() => {});
+      }
     } catch {
       // Ignore transient refresh failure
     }
@@ -387,6 +394,7 @@ export function ProblemPage() {
                 </h1>
                 <div className="problem-meta">
                   <DifficultyBadge difficulty={problem.difficulty} />
+                  <RetentionBadge retention={problem.retention} />
                   {problem.tags.map((tag) => (
                     <span key={tag} className="tag-chip" style={{ cursor: "default" }}>
                       {tag}
