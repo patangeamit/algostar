@@ -14,6 +14,7 @@ import { oneDark } from "@codemirror/theme-one-dark";
 import {
   AlertCircle,
   ArrowLeft,
+  BookOpen,
   Check,
   ChevronDown,
   ChevronRight,
@@ -27,6 +28,8 @@ import {
   RotateCcw,
   Terminal,
 } from "lucide-react";
+import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import { DifficultyBadge } from "../components/DifficultyBadge";
@@ -46,7 +49,7 @@ import {
   TERMINAL_SUBMISSION_STATUSES,
 } from "../utils/languages";
 
-type LeftTab = "description" | "submissions";
+type LeftTab = "description" | "guide" | "submissions";
 type ConsoleTab = "testcase" | "result";
 
 function getLanguageExtension(language: ProgrammingLanguage) {
@@ -115,6 +118,7 @@ export function ProblemPage() {
     setLoading(true);
     setLoadError(null);
     setActiveCaseIndex(0);
+    setLeftTab("description");
     setActiveSubmission(null);
     setSubmitError(null);
     setExpandedSubmissionIds(new Set());
@@ -433,6 +437,14 @@ export function ProblemPage() {
             </button>
             <button
               type="button"
+              className={`pane-tab ${leftTab === "guide" ? "pane-tab--active" : ""}`}
+              onClick={() => setLeftTab("guide")}
+            >
+              <BookOpen size={14} />
+              Guide
+            </button>
+            <button
+              type="button"
               className={`pane-tab ${leftTab === "submissions" ? "pane-tab--active" : ""}`}
               onClick={() => setLeftTab("submissions")}
             >
@@ -513,6 +525,17 @@ export function ProblemPage() {
                 </div>
               )}
             </>
+          ) : leftTab === "guide" ? (
+            problem.guide && problem.guide.trim() ? (
+              <article className="guide-markdown">
+                <Markdown remarkPlugins={[remarkGfm]}>{problem.guide}</Markdown>
+              </article>
+            ) : (
+              <div className="empty-state">
+                <BookOpen size={24} />
+                <span>No guide has been written for this problem yet.</span>
+              </div>
+            )
           ) : !isAuthenticated ? (
             <div className="empty-state">
               <span>Sign in to view your submissions for this problem.</span>

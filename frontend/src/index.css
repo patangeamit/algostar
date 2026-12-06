@@ -868,6 +868,111 @@ textarea {
   white-space: pre-wrap;
 }
 
+/* Guide Markdown Essay */
+.guide-markdown {
+  color: var(--text-body);
+  font-size: 14.5px;
+  line-height: 1.72;
+}
+
+.guide-markdown > *:first-child {
+  margin-top: 0;
+}
+
+.guide-markdown h1,
+.guide-markdown h2,
+.guide-markdown h3,
+.guide-markdown h4 {
+  color: var(--text-primary);
+  margin: 20px 0 10px;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+}
+
+.guide-markdown h1 {
+  font-size: 20px;
+}
+
+.guide-markdown h2 {
+  font-size: 17px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.guide-markdown h3 {
+  font-size: 15px;
+}
+
+.guide-markdown p {
+  margin: 0 0 12px;
+}
+
+.guide-markdown ul,
+.guide-markdown ol {
+  margin: 0 0 14px;
+  padding-left: 22px;
+}
+
+.guide-markdown li {
+  margin-bottom: 6px;
+}
+
+.guide-markdown code {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  padding: 1px 6px;
+  border-radius: 4px;
+  color: var(--text-primary);
+}
+
+.guide-markdown pre {
+  margin: 12px 0 16px;
+  padding: 12px 14px;
+  background: var(--bg-code);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  overflow-x: auto;
+}
+
+.guide-markdown pre code {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.guide-markdown blockquote {
+  margin: 12px 0;
+  padding: 8px 14px;
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  color: var(--text-primary);
+}
+
+.guide-markdown table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0 16px;
+  font-size: 13px;
+}
+
+.guide-markdown th,
+.guide-markdown td {
+  border: 1px solid var(--border-subtle);
+  padding: 8px 10px;
+  text-align: left;
+}
+
+.guide-markdown th {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
 /* Right Pane: Editor + Console */
 .editor-column {
   flex: 1;

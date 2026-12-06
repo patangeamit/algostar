@@ -7,6 +7,7 @@ class Problem(models.Model):
     title = models.CharField(max_length=200)
     slug = models.SlugField(max_length=200, unique=True)
     description = models.TextField()
+    guide = models.TextField(blank=True)
     difficulty = models.CharField(
         max_length=16,
         choices=ProblemDifficulty.choices,

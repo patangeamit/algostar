@@ -48,6 +48,7 @@ export interface Problem {
   title: string;
   slug: string;
   description: string;
+  guide?: string;
   difficulty: ProblemDifficulty;
   constraints: string;
   tags: string[];

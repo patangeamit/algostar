@@ -200,3 +200,38 @@ def test_admin_can_create_update_and_delete_problem(admin_client):
     delete_response = admin_client.delete(detail_url)
     assert delete_response.status_code == 204
     assert not Problem.objects.filter(id=problem_id).exists()
+
+
+@pytest.mark.django_db
+def test_problem_guide_create_update_and_retrieve(admin_client, user_client):
+    create_response = admin_client.post(
+        reverse("problem-list"),
+        {
+            "title": "Binary Search",
+            "slug": "binary-search",
+            "description": "Find target in sorted array.",
+            "guide": "## Approach\n\nHalve the search space each iteration.",
+            "difficulty": "EASY",
+            "is_published": True,
+        },
+        format="json",
+    )
+
+    assert create_response.status_code == 201
+    assert create_response.data["guide"] == "## Approach\n\nHalve the search space each iteration."
+
+    detail_url = reverse("problem-detail", kwargs={"slug": "binary-search"})
+    read_response = user_client.get(detail_url)
+    assert read_response.status_code == 200
+    assert read_response.data["guide"] == "## Approach\n\nHalve the search space each iteration."
+
+    patch_response = admin_client.patch(
+        detail_url,
+        {"guide": "## Updated Guide\n\nUse `mid = (left + right) // 2`."},
+        format="json",
+    )
+    assert patch_response.status_code == 200
+    assert (
+        patch_response.data["guide"]
+        == "## Updated Guide\n\nUse `mid = (left + right) // 2`."
+    )

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -48,6 +48,7 @@ const PROBLEM: Problem = {
   title: "Coin Change",
   slug: "coin-change",
   description: "Return fewest coins to make up amount.",
+  guide: "## Intuition\n\nUse bottom-up `dp[amount]`.\n\n- Time: `O(amount * n)`",
   difficulty: "MEDIUM",
   constraints: "1 <= coins.length <= 12",
   tags: ["dynamic-programming"],
@@ -338,5 +339,32 @@ describe("ProblemPage actions", () => {
     await waitFor(() => {
       expect(editor).toHaveAttribute("data-editor-theme", "light");
     });
+  });
+
+  it("renders the markdown Guide tab next to Description and Submissions, and handles empty guides", async () => {
+    const user = userEvent.setup();
+    renderWorkspace();
+
+    await screen.findByText(/10\. Coin Change/);
+
+    await user.click(screen.getByRole("button", { name: /^guide$/i }));
+
+    expect(screen.getByRole("heading", { name: "Intuition" })).toBeInTheDocument();
+    expect(screen.getByText("dp[amount]")).toBeInTheDocument();
+    expect(screen.getByText("O(amount * n)")).toBeInTheDocument();
+
+    cleanup();
+
+    // Verify empty guide fallback on fresh mount
+    vi.mocked(api.getProblem).mockResolvedValueOnce({
+      ...PROBLEM,
+      guide: "",
+    });
+    renderWorkspace();
+    await screen.findByText(/10\. Coin Change/);
+    await user.click(screen.getByRole("button", { name: /^guide$/i }));
+    expect(
+      screen.getByText(/no guide has been written for this problem yet/i),
+    ).toBeInTheDocument();
   });
 });
