@@ -6,7 +6,7 @@ class UserManager(BaseUserManager):
     use_in_migrations = True
 
     def create_user(self, email, password=None, **extra_fields):
-        if not email:
+        if not email or not str(email).strip():
             raise ValueError("An email address is required.")
 
         email = self.normalize_email(email).strip().lower()

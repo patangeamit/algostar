@@ -1,7 +1,7 @@
 import uuid
 
 from apps.problems.models import Problem
-from common.enums import SubmissionStatus
+from common.enums import ProgrammingLanguage, SubmissionStatus
 from django.conf import settings
 from django.db import models
 
@@ -24,7 +24,10 @@ class Submission(models.Model):
         related_name="submissions",
     )
 
-    language = models.CharField(max_length=32)
+    language = models.CharField(
+        max_length=32,
+        choices=ProgrammingLanguage.choices,
+    )
 
     code = models.TextField()
 

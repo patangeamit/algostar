@@ -120,7 +120,7 @@ def test_submission_history_filters_by_problem_and_status(
         problem=problem,
         language=ProgrammingLanguage.PYTHON,
         code="print('not mine')",
-        status=SubmissionStatus.QUEUED,
+        status=SubmissionStatus.ACCEPTED,
     )
 
     response = api_client.get(
@@ -133,3 +133,97 @@ def test_submission_history_filters_by_problem_and_status(
     assert response.data["results"][0]["id"] != str(submission.id)
     assert response.data["results"][0]["status"] == SubmissionStatus.ACCEPTED
     assert response.data["results"][0]["test_cases_passed"] == 3
+
+
+@pytest.mark.django_db
+def test_submission_history_paginates_and_only_includes_owner(
+    api_client,
+    user,
+    problem,
+    submission,
+):
+    additional_submissions = [
+        Submission.objects.create(
+            user=user,
+            problem=problem,
+            language=ProgrammingLanguage.PYTHON,
+            code=f"print({index})",
+            status=SubmissionStatus.QUEUED,
+        )
+        for index in range(2)
+    ]
+    other_user = User.objects.create_user(
+        email="pagination-other@example.com",
+        password="test-password-123",
+    )
+    other_submission = Submission.objects.create(
+        user=other_user,
+        problem=problem,
+        language=ProgrammingLanguage.PYTHON,
+        code="print('private')",
+        status=SubmissionStatus.QUEUED,
+    )
+
+    first_page = api_client.get(
+        reverse("submission-create"),
+        {"page": 1, "page_size": 2},
+    )
+    second_page = api_client.get(
+        reverse("submission-create"),
+        {"page": 2, "page_size": 2},
+    )
+
+    first_ids = {item["id"] for item in first_page.data["results"]}
+    second_ids = {item["id"] for item in second_page.data["results"]}
+    owner_ids = {
+        str(submission.id),
+        *(str(item.id) for item in additional_submissions),
+    }
+
+    assert first_page.status_code == 200
+    assert first_page.data["count"] == 3
+    assert len(first_ids) == 2
+    assert first_page.data["next"] is not None
+    assert second_page.status_code == 200
+    assert len(second_ids) == 1
+    assert second_page.data["previous"] is not None
+    assert first_ids | second_ids == owner_ids
+    assert str(other_submission.id) not in first_ids | second_ids
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "bad_problem_id",
+    ["0", "-1", "abc", "9999999999999999999999999"],
+)
+def test_submission_history_rejects_invalid_problem_id(api_client, bad_problem_id):
+    response = api_client.get(
+        reverse("submission-create"),
+        {"problem_id": bad_problem_id},
+    )
+
+    assert response.status_code == 400
+    assert "problem_id" in response.data
+
+
+@pytest.mark.django_db
+def test_submission_history_status_filter_is_case_insensitive(
+    api_client,
+    user,
+    problem,
+):
+    Submission.objects.create(
+        user=user,
+        problem=problem,
+        language=ProgrammingLanguage.PYTHON,
+        code="print('accepted')",
+        status=SubmissionStatus.ACCEPTED,
+    )
+
+    response = api_client.get(
+        reverse("submission-create"),
+        {"status": "accepted"},
+    )
+
+    assert response.status_code == 200
+    assert response.data["count"] == 1

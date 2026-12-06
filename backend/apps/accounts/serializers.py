@@ -1,5 +1,7 @@
 from django.contrib.auth import get_user_model, password_validation
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 
 class RegistrationSerializer(serializers.ModelSerializer):
@@ -20,9 +22,22 @@ class RegistrationSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("A user with this email already exists.")
         return value
 
-    def validate_password(self, value):
-        password_validation.validate_password(value)
-        return value
+    def validate(self, attrs):
+        user_model = get_user_model()
+        candidate_user = user_model(email=attrs.get("email", ""))
+        try:
+            password_validation.validate_password(attrs["password"], user=candidate_user)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"password": list(exc.messages)}) from exc
+        return attrs
 
     def create(self, validated_data):
         return get_user_model().objects.create_user(**validated_data)
+
+
+class EmailTokenObtainPairSerializer(TokenObtainPairSerializer):
+    def validate(self, attrs):
+        email = attrs.get(self.username_field)
+        if isinstance(email, str):
+            attrs[self.username_field] = email.strip().lower()
+        return super().validate(attrs)

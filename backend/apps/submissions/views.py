@@ -5,6 +5,7 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.pagination import PageNumberPagination
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -17,8 +18,12 @@ from .serializers import (
 
 logger = logging.getLogger(__name__)
 
+MAX_BIGINT_ID = 9_223_372_036_854_775_807
+
 
 class SubmissionCreateView(APIView):
+    permission_classes = (IsAuthenticated,)
+
     class Pagination(PageNumberPagination):
         page_size = 20
         page_size_query_param = "page_size"
@@ -29,21 +34,28 @@ class SubmissionCreateView(APIView):
 
         problem_id = request.query_params.get("problem_id")
         if problem_id:
-            if not problem_id.isdecimal():
+            if not (problem_id.isascii() and problem_id.isdecimal()):
                 return Response(
                     {"problem_id": ["A valid problem ID is required."]},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-            queryset = queryset.filter(problem_id=problem_id)
+            parsed_problem_id = int(problem_id)
+            if parsed_problem_id < 1 or parsed_problem_id > MAX_BIGINT_ID:
+                return Response(
+                    {"problem_id": ["A valid problem ID is required."]},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            queryset = queryset.filter(problem_id=parsed_problem_id)
 
         submission_status = request.query_params.get("status")
         if submission_status:
-            if submission_status not in SubmissionStatus.values:
+            normalized_status = submission_status.strip().upper()
+            if normalized_status not in SubmissionStatus.values:
                 return Response(
                     {"status": ["A valid submission status is required."]},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-            queryset = queryset.filter(status=submission_status)
+            queryset = queryset.filter(status=normalized_status)
 
         paginator = self.Pagination()
         page = paginator.paginate_queryset(queryset, request, view=self)
@@ -92,6 +104,7 @@ class SubmissionCreateView(APIView):
 
 
 class SubmissionDetailView(APIView):
+    permission_classes = (IsAuthenticated,)
 
     def get(self, request, submission_id):
         submission = get_object_or_404(

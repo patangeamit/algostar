@@ -1,7 +1,9 @@
+from common.enums import ProblemDifficulty
 from django.db.models import Prefetch
 from django.db.models.deletion import ProtectedError
 from rest_framework import status, viewsets
-from rest_framework.permissions import AllowAny, IsAdminUser
+from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 
 from .models import Problem, TestCase
@@ -27,7 +29,12 @@ class ProblemViewSet(viewsets.ModelViewSet):
 
         difficulty = self.request.query_params.get("difficulty")
         if difficulty:
-            queryset = queryset.filter(difficulty=difficulty.upper())
+            normalized_difficulty = difficulty.strip().upper()
+            if normalized_difficulty not in ProblemDifficulty.values:
+                raise ValidationError(
+                    {"difficulty": ["A valid problem difficulty is required."]}
+                )
+            queryset = queryset.filter(difficulty=normalized_difficulty)
 
         tags = self.request.query_params.get("tags")
         if tags:
@@ -41,18 +48,12 @@ class ProblemViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in {"create", "update", "partial_update", "destroy"}:
             return [IsAdminUser()]
-        return [AllowAny()]
+        return [IsAuthenticated()]
 
     def get_serializer_class(self):
         if self.action in {"create", "update", "partial_update"}:
             return ProblemWriteSerializer
         return ProblemReadSerializer
-
-    def create(self, request, *args, **kwargs):
-        response = super().create(request, *args, **kwargs)
-        problem = Problem.objects.get(pk=response.data["id"])
-        response.data = ProblemReadSerializer(problem, context=self.get_serializer_context()).data
-        return response
 
     def destroy(self, request, *args, **kwargs):
         try:

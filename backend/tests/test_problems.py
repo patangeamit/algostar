@@ -20,6 +20,17 @@ def problem(db):
 
 
 @pytest.fixture
+def user_client(db):
+    user = User.objects.create_user(
+        email="learner@example.com",
+        password="valid-strong-pass-349!",
+    )
+    client = APIClient()
+    client.force_authenticate(user=user)
+    return client
+
+
+@pytest.fixture
 def admin_client(db):
     admin = User.objects.create_superuser(
         email="admin@example.com",
@@ -31,7 +42,18 @@ def admin_client(db):
 
 
 @pytest.mark.django_db
-def test_public_problem_list_filters_and_paginates(problem):
+def test_problems_endpoints_require_authentication(problem):
+    list_response = APIClient().get(reverse("problem-list"))
+    detail_response = APIClient().get(
+        reverse("problem-detail", kwargs={"slug": problem.slug})
+    )
+
+    assert list_response.status_code == 401
+    assert detail_response.status_code == 401
+
+
+@pytest.mark.django_db
+def test_problem_list_filters_and_paginates(problem, user_client):
     Problem.objects.create(
         title="Array Search",
         slug="array-search",
@@ -49,7 +71,7 @@ def test_public_problem_list_filters_and_paginates(problem):
         is_published=False,
     )
 
-    response = APIClient().get(
+    response = user_client.get(
         reverse("problem-list"),
         {"difficulty": "easy", "tags": "arrays", "page_size": 1},
     )
@@ -61,7 +83,15 @@ def test_public_problem_list_filters_and_paginates(problem):
 
 
 @pytest.mark.django_db
-def test_public_problem_detail_exposes_sample_cases_only(problem):
+def test_problem_list_rejects_invalid_difficulty(user_client):
+    response = user_client.get(reverse("problem-list"), {"difficulty": "extreme"})
+
+    assert response.status_code == 400
+    assert "difficulty" in response.data
+
+
+@pytest.mark.django_db
+def test_problem_detail_exposes_sample_cases_only(problem, user_client):
     ProblemTestCase.objects.create(
         problem=problem,
         input="[1, 2, 3]\n4",
@@ -77,7 +107,7 @@ def test_public_problem_detail_exposes_sample_cases_only(problem):
         weight=5,
     )
 
-    response = APIClient().get(
+    response = user_client.get(
         reverse("problem-detail", kwargs={"slug": problem.slug})
     )
 
@@ -89,7 +119,7 @@ def test_public_problem_detail_exposes_sample_cases_only(problem):
 
 
 @pytest.mark.django_db
-def test_draft_problem_is_not_publicly_visible():
+def test_draft_problem_is_not_visible_to_regular_users(user_client):
     draft = Problem.objects.create(
         title="Private Problem",
         slug="private-problem",
@@ -98,7 +128,7 @@ def test_draft_problem_is_not_publicly_visible():
         is_published=False,
     )
 
-    response = APIClient().get(
+    response = user_client.get(
         reverse("problem-detail", kwargs={"slug": draft.slug})
     )
 

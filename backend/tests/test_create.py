@@ -166,3 +166,65 @@ def test_create_submission_kafka_failure(
 
     assert submission.status == SubmissionStatus.PENDING
     mock_publish.assert_called_once()
+
+
+@pytest.mark.django_db
+@patch("apps.submissions.views.publish_submission")
+def test_create_submission_rejects_blank_whitespace_code(
+    mock_publish,
+    api_client,
+    submission_payload,
+):
+    submission_payload["code"] = "   \n\t  "
+
+    response = api_client.post(
+        reverse("submission-create"),
+        submission_payload,
+        format="json",
+    )
+
+    assert response.status_code == 400
+    assert not Submission.objects.exists()
+    mock_publish.assert_not_called()
+
+
+@pytest.mark.django_db
+@patch("apps.submissions.views.publish_submission")
+def test_create_submission_rejects_oversized_code(
+    mock_publish,
+    api_client,
+    submission_payload,
+):
+    submission_payload["code"] = "x" * 100_001
+
+    response = api_client.post(
+        reverse("submission-create"),
+        submission_payload,
+        format="json",
+    )
+
+    assert response.status_code == 400
+    assert not Submission.objects.exists()
+    mock_publish.assert_not_called()
+
+
+@pytest.mark.django_db
+@patch("apps.submissions.views.publish_submission")
+def test_create_submission_preserves_leading_and_trailing_whitespace(
+    mock_publish,
+    api_client,
+    submission_payload,
+):
+    raw_code = "  print('indented')\n"
+    submission_payload["code"] = raw_code
+
+    response = api_client.post(
+        reverse("submission-create"),
+        submission_payload,
+        format="json",
+    )
+
+    assert response.status_code == 202
+    submission = Submission.objects.get(id=response.data["id"])
+    assert submission.code == raw_code
+    assert mock_publish.call_args.args[0]["code"] == raw_code

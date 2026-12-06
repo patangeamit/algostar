@@ -5,18 +5,14 @@ from rest_framework import serializers
 from .models import Submission
 
 
-class SubmissionSerializer(serializers.Serializer):
-    problem_id = serializers.IntegerField(min_value=1)
-    language = serializers.CharField(max_length=32)
-    code = serializers.CharField(
-        max_length=100_000,
-        trim_whitespace=False,
-    )
-
 class SubmissionCreateSerializer(serializers.ModelSerializer):
     problem_id = serializers.PrimaryKeyRelatedField(
         source="problem",
         queryset=Problem.objects.filter(is_published=True),
+    )
+    code = serializers.CharField(
+        max_length=100_000,
+        trim_whitespace=False,
     )
 
     class Meta:
@@ -35,6 +31,11 @@ class SubmissionCreateSerializer(serializers.ModelSerializer):
                 "Unsupported programming language."
             )
 
+        return value
+
+    def validate_code(self, value):
+        if not value.strip():
+            raise serializers.ValidationError("Code cannot be blank.")
         return value
 
 

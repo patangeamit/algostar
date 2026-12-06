@@ -21,10 +21,6 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from config.health import health
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
-]
-
-urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/health/", health),
     path("api/accounts/", include("apps.accounts.urls")),

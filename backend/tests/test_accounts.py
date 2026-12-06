@@ -58,6 +58,7 @@ def test_registration_rejects_duplicate_email_case_insensitively(api_client, use
     [
         {"email": "not-an-email", "password": "valid-strong-pass-349!"},
         {"email": "new@example.com", "password": "password"},
+        {"email": "newuser@example.com", "password": "newuser@example.com"},
         {"email": "new@example.com"},
     ],
 )
@@ -69,10 +70,35 @@ def test_registration_rejects_invalid_details(api_client, payload):
 
 
 @pytest.mark.django_db
+def test_registration_rejects_password_similar_to_email(api_client):
+    response = api_client.post(
+        reverse("register"),
+        {"email": "algostar.user@example.com", "password": "algostar.user"},
+        format="json",
+    )
+
+    assert response.status_code == 400
+    assert not User.objects.exists()
+
+
+@pytest.mark.django_db
 def test_login_returns_access_and_refresh_tokens(api_client, user):
     response = api_client.post(
         reverse("token_obtain_pair"),
         {"email": user.email, "password": "valid-strong-pass-349!"},
+        format="json",
+    )
+
+    assert response.status_code == 200
+    assert response.data["access"]
+    assert response.data["refresh"]
+
+
+@pytest.mark.django_db
+def test_login_normalizes_email_case_and_whitespace(api_client, user):
+    response = api_client.post(
+        reverse("token_obtain_pair"),
+        {"email": "  JWT@EXAMPLE.COM ", "password": "valid-strong-pass-349!"},
         format="json",
     )
 
@@ -134,6 +160,7 @@ def test_submission_endpoints_require_authentication(api_client):
         {},
         format="json",
     )
+    history_response = api_client.get(reverse("submission-create"))
     detail_response = api_client.get(
         reverse(
             "submission-detail",
@@ -142,6 +169,7 @@ def test_submission_endpoints_require_authentication(api_client):
     )
 
     assert create_response.status_code == 401
+    assert history_response.status_code == 401
     assert detail_response.status_code == 401
 
 
