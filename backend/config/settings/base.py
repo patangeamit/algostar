@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     'apps.accounts',
     'apps.problems',
     'apps.submissions',
+    'apps.system_design',
 ]
 
 AUTH_USER_MODEL = 'accounts.User'

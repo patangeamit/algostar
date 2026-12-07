@@ -1,3 +1,4 @@
+from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
@@ -5,7 +6,9 @@ from apps.accounts.models import User
 from apps.problems.models import Problem
 from apps.submissions.models import Submission
 from common.enums import ProgrammingLanguage, ThemePreference
+from django.core.management import call_command
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 
@@ -231,16 +234,19 @@ def test_account_me_returns_and_persists_user_theme(api_client, user):
         "id": user.id,
         "email": user.email,
         "theme": ThemePreference.DARK,
+        "is_premium": False,
+        "premium_until": None,
     }
 
     patch_light = api_client.patch(
         reverse("account-me"),
-        {"theme": ThemePreference.LIGHT, "email": "hijack@example.com"},
+        {"theme": ThemePreference.LIGHT, "email": "hijack@example.com", "is_premium": True},
         format="json",
     )
     assert patch_light.status_code == 200
     assert patch_light.data["theme"] == ThemePreference.LIGHT
     assert patch_light.data["email"] == user.email
+    assert patch_light.data["is_premium"] is False
 
     user.refresh_from_db()
     assert user.theme == ThemePreference.LIGHT
@@ -254,6 +260,25 @@ def test_account_me_returns_and_persists_user_theme(api_client, user):
     assert patch_dark.status_code == 200
     user.refresh_from_db()
     assert user.theme == ThemePreference.DARK
+
+
+@pytest.mark.django_db
+def test_user_has_active_premium_and_set_premium_command(user):
+    assert user.has_active_premium is False
+
+    call_command("set_premium", user.email, days=30)
+    user.refresh_from_db()
+    assert user.has_active_premium is True
+
+    # Expired premium_until revokes active access
+    user.premium_until = timezone.now() - timedelta(minutes=5)
+    user.save(update_fields=["premium_until"])
+    assert user.has_active_premium is False
+
+    call_command("set_premium", user.email, revoke=True)
+    user.refresh_from_db()
+    assert user.is_premium is False
+    assert user.has_active_premium is False
 
 
 @pytest.mark.django_db

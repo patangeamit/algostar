@@ -1,6 +1,6 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../context/AuthContext";
 import { ThemeProvider } from "../context/ThemeContext";
@@ -89,6 +89,8 @@ describe("ProblemPage actions", () => {
       id: 1,
       email: "dev@example.com",
       theme: "dark",
+      is_premium: false,
+      premium_until: null,
     });
     vi.mocked(api.getProblem).mockResolvedValue(PROBLEM);
     vi.mocked(api.listSubmissions).mockResolvedValue({
@@ -332,6 +334,8 @@ describe("ProblemPage actions", () => {
       id: 1,
       email: "dev@example.com",
       theme: "light",
+      is_premium: false,
+      premium_until: null,
     });
 
     renderWorkspace();
@@ -366,5 +370,41 @@ describe("ProblemPage actions", () => {
     expect(
       screen.getByText(/no guide has been written for this problem yet/i),
     ).toBeInTheDocument();
+  });
+
+  it("keeps the workspace mounted without full-screen reload when switching problems", async () => {
+    const user = userEvent.setup();
+    const secondProblem: Problem = {
+      ...PROBLEM,
+      id: 11,
+      title: "Two Sum",
+      slug: "two-sum",
+      description: "Find two numbers adding up to target.",
+    };
+    vi.mocked(api.getProblem)
+      .mockResolvedValueOnce(PROBLEM)
+      .mockResolvedValueOnce(secondProblem);
+
+    render(
+      <MemoryRouter initialEntries={["/problems/coin-change"]}>
+        <AuthProvider>
+          <ThemeProvider>
+            <Link to="/problems/two-sum">Switch to Two Sum</Link>
+            <Routes>
+              <Route path="/problems/:slug" element={<ProblemPage />} />
+            </Routes>
+          </ThemeProvider>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+
+    const editorBefore = await screen.findByLabelText("Code editor");
+    expect(screen.getByText(/10\. Coin Change/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("link", { name: "Switch to Two Sum" }));
+
+    expect(await screen.findByText(/11\. Two Sum/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Code editor")).toBe(editorBefore);
+    expect(screen.queryByText(/loading problem\.\.\./i)).not.toBeInTheDocument();
   });
 });

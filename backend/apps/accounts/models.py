@@ -1,6 +1,7 @@
 from common.enums import ThemePreference
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import models
+from django.utils import timezone
 
 
 class UserManager(BaseUserManager):
@@ -38,8 +39,20 @@ class User(AbstractUser):
         choices=ThemePreference.choices,
         default=ThemePreference.DARK,
     )
+    is_premium = models.BooleanField(default=False)
+    premium_until = models.DateTimeField(null=True, blank=True)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []
 
     objects = UserManager()
+
+    @property
+    def has_active_premium(self) -> bool:
+        if self.is_staff:
+            return True
+        if not self.is_premium:
+            return False
+        if self.premium_until is None:
+            return True
+        return self.premium_until > timezone.now()

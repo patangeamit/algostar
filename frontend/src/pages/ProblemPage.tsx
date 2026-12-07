@@ -28,11 +28,10 @@ import {
   RotateCcw,
   Terminal,
 } from "lucide-react";
-import Markdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import { DifficultyBadge } from "../components/DifficultyBadge";
+import { MarkdownRenderer } from "../components/MarkdownRenderer";
 import { RetentionBadge } from "../components/RetentionBadge";
 import { StatusBadge } from "../components/StatusBadge";
 import { useAuth } from "../context/AuthContext";
@@ -76,6 +75,7 @@ export function ProblemPage() {
 
   const [problem, setProblem] = useState<Problem | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [leftTab, setLeftTab] = useState<LeftTab>("description");
@@ -111,11 +111,11 @@ export function ProblemPage() {
   const [leftWidthPct, setLeftWidthPct] = useState(46);
   const workspaceRef = useRef<HTMLDivElement | null>(null);
   const draggingRef = useRef(false);
+  const problemCacheRef = useRef<Map<string, Problem>>(new Map());
 
   // Load problem
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
     setLoadError(null);
     setActiveCaseIndex(0);
     setLeftTab("description");
@@ -125,10 +125,28 @@ export function ProblemPage() {
     setSubmissionDetails({});
     setDetailErrors({});
 
+    const cached = problemCacheRef.current.get(slug);
+    if (cached) {
+      setProblem(cached);
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
+
+    setProblem((current) => {
+      if (current) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+      return current;
+    });
+
     api
       .getProblem(slug)
       .then((data) => {
         if (!cancelled) {
+          problemCacheRef.current.set(slug, data);
           setProblem(data);
         }
       })
@@ -137,10 +155,14 @@ export function ProblemPage() {
           setLoadError(
             err instanceof ApiError ? err.message : "Failed to load problem.",
           );
+          setProblem(null);
         }
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       });
 
     return () => {
@@ -392,7 +414,7 @@ export function ProblemPage() {
     [language],
   );
 
-  if (loading) {
+  if (loading && !problem) {
     return (
       <div className="empty-state" style={{ flex: 1, justifyContent: "center" }}>
         <Loader2 size={26} className="spin" />
@@ -459,7 +481,7 @@ export function ProblemPage() {
           </Link>
         </div>
 
-        <div className="pane-body">
+        <div className={`pane-body ${refreshing ? "is-refreshing" : ""}`}>
           {leftTab === "description" ? (
             <>
               <div className="problem-header">
@@ -527,9 +549,7 @@ export function ProblemPage() {
             </>
           ) : leftTab === "guide" ? (
             problem.guide && problem.guide.trim() ? (
-              <article className="guide-markdown">
-                <Markdown remarkPlugins={[remarkGfm]}>{problem.guide}</Markdown>
-              </article>
+              <MarkdownRenderer content={problem.guide} />
             ) : (
               <div className="empty-state">
                 <BookOpen size={24} />

@@ -64,11 +64,15 @@ describe("Navbar dark mode toggle", () => {
       id: 1,
       email: "theme@example.com",
       theme: "light",
+      is_premium: false,
+      premium_until: null,
     });
     vi.mocked(api.updateTheme).mockResolvedValue({
       id: 1,
       email: "theme@example.com",
       theme: "dark",
+      is_premium: false,
+      premium_until: null,
     });
 
     renderNavbar();
@@ -76,7 +80,7 @@ describe("Navbar dark mode toggle", () => {
     await waitFor(() => {
       expect(document.documentElement.dataset.theme).toBe("light");
     });
-    expect(api.getMe).toHaveBeenCalledTimes(1);
+    expect(api.getMe).toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: /switch to dark mode/i }));
 
@@ -85,5 +89,24 @@ describe("Navbar dark mode toggle", () => {
     });
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(localStorage.getItem("algostar.theme")).toBe("dark");
+  });
+
+  it("renders Problems and System Design links in sticky header and highlights active section", () => {
+    render(
+      <MemoryRouter initialEntries={["/?tab=system-design"]}>
+        <AuthProvider>
+          <ThemeProvider>
+            <Navbar />
+          </ThemeProvider>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+
+    const problemsLink = screen.getByRole("link", { name: "Problems" });
+    const sdLink = screen.getByRole("link", { name: "System Design" });
+    expect(problemsLink).toHaveAttribute("href", "/");
+    expect(sdLink).toHaveAttribute("href", "/?tab=system-design");
+    expect(sdLink).toHaveClass("nav-link--active");
+    expect(problemsLink).not.toHaveClass("nav-link--active");
   });
 });

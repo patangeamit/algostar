@@ -11,6 +11,8 @@ import { api, tokenStorage } from "../api/client";
 
 interface AuthUser {
   email: string;
+  isPremium?: boolean;
+  premiumUntil?: string | null;
 }
 
 interface AuthContextValue {
@@ -19,6 +21,7 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string) => Promise<void>;
   logout: () => void;
+  refreshProfile: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -36,6 +39,33 @@ function readInitialUser(): AuthUser | null {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(readInitialUser);
 
+  const isAuthenticated = Boolean(user);
+
+  const refreshProfile = useCallback(async () => {
+    if (!tokenStorage.getAccess() && !tokenStorage.getRefresh()) {
+      return;
+    }
+    try {
+      const profile = await api.getMe();
+      setUser((prev) =>
+        prev
+          ? {
+              ...prev,
+              email: profile.email,
+              isPremium: profile.is_premium,
+              premiumUntil: profile.premium_until,
+            }
+          : {
+              email: profile.email,
+              isPremium: profile.is_premium,
+              premiumUntil: profile.premium_until,
+            },
+      );
+    } catch {
+      // Keep local auth session if profile fetch fails
+    }
+  }, []);
+
   useEffect(() => {
     const handleExpired = () => {
       setUser(null);
@@ -43,6 +73,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.addEventListener("algostar:auth-expired", handleExpired);
     return () => window.removeEventListener("algostar:auth-expired", handleExpired);
   }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    void refreshProfile();
+  }, [isAuthenticated, refreshProfile]);
 
   const login = useCallback(async (email: string, password: string) => {
     const normalized = email.trim().toLowerCase();
@@ -68,12 +103,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
-      isAuthenticated: Boolean(user),
+      isAuthenticated,
       login,
       register,
       logout,
+      refreshProfile,
     }),
-    [user, login, register, logout],
+    [user, isAuthenticated, login, register, logout, refreshProfile],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

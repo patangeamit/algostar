@@ -6,6 +6,9 @@ import type {
   RegisteredUser,
   RetentionSummary,
   SubmissionDetail,
+  SystemDesignArticleDetail,
+  SystemDesignArticleSummary,
+  SystemDesignTreeNode,
   ThemeMode,
   TokenPair,
   UserProfile,
@@ -273,4 +276,35 @@ export const api = {
       {},
       { auth: true },
     ),
+
+  listSystemDesignArticles: (params?: {
+    page?: number;
+    page_size?: number;
+    category?: string;
+    is_premium?: string;
+    tags?: string;
+  }) => {
+    const search = new URLSearchParams();
+    if (params?.page) search.set("page", String(params.page));
+    if (params?.page_size) search.set("page_size", String(params.page_size));
+    if (params?.category) search.set("category", params.category);
+    if (params?.is_premium) search.set("is_premium", params.is_premium);
+    if (params?.tags) search.set("tags", params.tags);
+    const qs = search.toString();
+    return request<PaginatedResponse<SystemDesignArticleSummary>>(
+      `/api/system-design/${qs ? `?${qs}` : ""}`,
+      {},
+      { auth: true },
+    );
+  },
+
+  getSystemDesignArticle: (slug: string) =>
+    request<SystemDesignArticleDetail>(
+      `/api/system-design/${encodeURIComponent(slug)}/`,
+      {},
+      { auth: true },
+    ),
+
+  getSystemDesignTree: () =>
+    request<SystemDesignTreeNode[]>("/api/system-design/tree/", {}, { auth: true }),
 };

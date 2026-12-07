@@ -70,6 +70,50 @@ export interface UserProfile {
   id: number;
   email: string;
   theme: ThemeMode;
+  is_premium: boolean;
+  premium_until: string | null;
+}
+
+export type SystemDesignCategory =
+  | "CORE_CONCEPTS"
+  | "QUESTION_WALKTHROUGH"
+  | "KEY_TECHNOLOGIES"
+  | "PATTERNS"
+  | "ADVANCED_TOPICS";
+
+export interface SystemDesignArticleSummary {
+  id: number;
+  title: string;
+  slug: string;
+  parent_id: number | null;
+  parent_slug: string | null;
+  category: SystemDesignCategory;
+  summary: string;
+  tags: string[];
+  estimated_read_minutes: number;
+  is_premium: boolean;
+  is_locked: boolean;
+  display_order: number;
+  is_published: boolean;
+  updated_at: string;
+}
+
+export interface SystemDesignTreeNode {
+  id: number;
+  title: string;
+  slug: string;
+  parent_id: number | null;
+  category: SystemDesignCategory;
+  estimated_read_minutes: number;
+  is_premium: boolean;
+  is_locked: boolean;
+  display_order: number;
+  children: SystemDesignTreeNode[];
+}
+
+export interface SystemDesignArticleDetail extends SystemDesignArticleSummary {
+  preview_markdown: string;
+  content: string | null;
 }
 
 export interface TokenPair {

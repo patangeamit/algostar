@@ -1,5 +1,5 @@
-import { Code2, LogOut, Moon, Sun, User } from "lucide-react";
-import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { Code2, Crown, LogOut, Moon, Sun, User } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 
@@ -16,6 +16,13 @@ export function Navbar() {
     }
   };
 
+  const isSystemDesign =
+    location.pathname.startsWith("/system-design") ||
+    new URLSearchParams(location.search).get("tab") === "system-design";
+  const isProblems =
+    (location.pathname === "/" && !isSystemDesign) ||
+    location.pathname.startsWith("/problems");
+
   return (
     <header className="navbar">
       <div className="navbar__left">
@@ -27,15 +34,18 @@ export function Navbar() {
         </Link>
 
         <nav className="nav-links" aria-label="Main navigation">
-          <NavLink
+          <Link
             to="/"
-            end
-            className={({ isActive }) =>
-              `nav-link ${isActive ? "nav-link--active" : ""}`
-            }
+            className={`nav-link ${isProblems ? "nav-link--active" : ""}`}
           >
             Problems
-          </NavLink>
+          </Link>
+          <Link
+            to="/?tab=system-design"
+            className={`nav-link ${isSystemDesign ? "nav-link--active" : ""}`}
+          >
+            System Design
+          </Link>
         </nav>
       </div>
 
@@ -57,6 +67,12 @@ export function Navbar() {
             <div className="user-pill" title={user.email}>
               <User size={14} />
               <span className="user-pill__email">{user.email}</span>
+              {user.isPremium && (
+                <span className="pro-pill">
+                  <Crown size={11} />
+                  Pro
+                </span>
+              )}
             </div>
             <button
               type="button"

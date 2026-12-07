@@ -2,10 +2,12 @@ import type { ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useMatch } from "react-router-dom";
 import { Navbar } from "./components/Navbar";
 import { AuthProvider, useAuth } from "./context/AuthContext";
+import { SystemDesignProvider } from "./context/SystemDesignContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import { AuthPage } from "./pages/AuthPage";
 import { HomePage } from "./pages/HomePage";
 import { ProblemPage } from "./pages/ProblemPage";
+import { SystemDesignPage } from "./pages/SystemDesignPage";
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { isAuthenticated } = useAuth();
@@ -42,6 +44,14 @@ function AppShell() {
             </RequireAuth>
           }
         />
+        <Route
+          path="/system-design/:slug"
+          element={
+            <RequireAuth>
+              <SystemDesignPage />
+            </RequireAuth>
+          }
+        />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </div>
@@ -53,7 +63,9 @@ export function App() {
     <BrowserRouter>
       <AuthProvider>
         <ThemeProvider>
-          <AppShell />
+          <SystemDesignProvider>
+            <AppShell />
+          </SystemDesignProvider>
         </ThemeProvider>
       </AuthProvider>
     </BrowserRouter>

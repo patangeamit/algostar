@@ -25,6 +25,7 @@ urlpatterns = [
     path("api/health/", health),
     path("api/accounts/", include("apps.accounts.urls")),
     path("api/problems/", include("apps.problems.urls")),
+    path("api/system-design/", include("apps.system_design.urls")),
     path("api/token/", TokenObtainPairView.as_view(), name="token_obtain_pair"),
     path("api/token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
     path("api/submissions/", include("apps.submissions.urls")),

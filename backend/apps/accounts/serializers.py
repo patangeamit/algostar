@@ -44,7 +44,12 @@ class EmailTokenObtainPairSerializer(TokenObtainPairSerializer):
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
+    is_premium = serializers.SerializerMethodField()
+
     class Meta:
         model = get_user_model()
-        fields = ("id", "email", "theme")
-        read_only_fields = ("id", "email")
+        fields = ("id", "email", "theme", "is_premium", "premium_until")
+        read_only_fields = ("id", "email", "is_premium", "premium_until")
+
+    def get_is_premium(self, user):
+        return user.has_active_premium

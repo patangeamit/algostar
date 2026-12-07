@@ -14,6 +14,8 @@ vi.mock("../api/client", async () => {
     api: {
       ...actual.api,
       listProblems: vi.fn(),
+      listSystemDesignArticles: vi.fn(),
+      getSystemDesignTree: vi.fn(),
     },
   };
 });
@@ -59,9 +61,9 @@ const SAMPLE_PROBLEMS: Problem[] = [
   },
 ];
 
-function renderHome() {
+function renderHome(initialEntry = "/") {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <AuthProvider>
         <HomePage />
       </AuthProvider>
@@ -96,6 +98,7 @@ describe("HomePage actions", () => {
     renderHome();
 
     expect(await screen.findByText("Two Sum")).toBeInTheDocument();
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
     expect(screen.getByText("Word Ladder")).toBeInTheDocument();
     expect(screen.queryByText(/matching problems/i)).not.toBeInTheDocument();
     const table = screen.getByRole("table");
@@ -216,6 +219,112 @@ describe("HomePage actions", () => {
     await waitFor(() => {
       expect(api.listProblems).toHaveBeenLastCalledWith(
         expect.objectContaining({ retention: "unsolved", page: 1 }),
+      );
+    });
+  });
+
+  it("renders System Design tab via URL query with tree sidebar and filters", async () => {
+    const user = userEvent.setup();
+    tokenStorage.setSession({ access: "tok", refresh: "ref" }, "user@example.com");
+    vi.mocked(api.getSystemDesignTree).mockResolvedValue([
+      {
+        id: 1,
+        title: "Build WhatsApp",
+        slug: "build-whatsapp",
+        parent_id: null,
+        category: "QUESTION_WALKTHROUGH",
+        estimated_read_minutes: 14,
+        is_premium: false,
+        is_locked: false,
+        display_order: 1,
+        children: [],
+      },
+      {
+        id: 2,
+        title: "Consistent Hashing",
+        slug: "consistent-hashing",
+        parent_id: null,
+        category: "CORE_CONCEPTS",
+        estimated_read_minutes: 10,
+        is_premium: true,
+        is_locked: true,
+        display_order: 2,
+        children: [],
+      },
+    ]);
+    vi.mocked(api.listSystemDesignArticles).mockResolvedValue({
+      count: 2,
+      next: null,
+      previous: null,
+      results: [
+        {
+          id: 1,
+          title: "Build WhatsApp",
+          slug: "build-whatsapp",
+          parent_id: null,
+          parent_slug: null,
+          category: "QUESTION_WALKTHROUGH",
+          summary: "Real-time 1:1 messaging.",
+          tags: ["websockets"],
+          estimated_read_minutes: 14,
+          is_premium: false,
+          is_locked: false,
+          display_order: 1,
+          is_published: true,
+          updated_at: "2026-12-07T00:00:00Z",
+        },
+        {
+          id: 2,
+          title: "Consistent Hashing",
+          slug: "consistent-hashing",
+          parent_id: null,
+          parent_slug: null,
+          category: "CORE_CONCEPTS",
+          summary: "Hash rings and virtual nodes.",
+          tags: ["caching"],
+          estimated_read_minutes: 10,
+          is_premium: true,
+          is_locked: true,
+          display_order: 2,
+          is_published: true,
+          updated_at: "2026-12-07T00:00:00Z",
+        },
+      ],
+    });
+
+    renderHome("/?tab=system-design");
+
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+    expect(await screen.findByText("Real-time 1:1 messaging.")).toBeInTheDocument();
+    expect(screen.getByRole("complementary", { name: /system design topics/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^read$/i })).toHaveAttribute(
+      "href",
+      "/system-design/build-whatsapp",
+    );
+    expect(screen.getByRole("link", { name: /^preview$/i })).toHaveAttribute(
+      "href",
+      "/system-design/consistent-hashing",
+    );
+
+    expect(screen.getByRole("button", { name: "Key Technologies" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Patterns" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Advanced Topics" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Question Walkthrough" }));
+    await waitFor(() => {
+      expect(api.listSystemDesignArticles).toHaveBeenLastCalledWith(
+        expect.objectContaining({ category: "QUESTION_WALKTHROUGH", page: 1 }),
+      );
+    });
+
+    await user.click(screen.getByRole("button", { name: "Pro" }));
+    await waitFor(() => {
+      expect(api.listSystemDesignArticles).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          category: "QUESTION_WALKTHROUGH",
+          is_premium: "true",
+          page: 1,
+        }),
       );
     });
   });

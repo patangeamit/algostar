@@ -31,3 +31,11 @@ class ProgrammingLanguage(models.TextChoices):
 class ThemePreference(models.TextChoices):
     DARK = "dark", "Dark"
     LIGHT = "light", "Light"
+
+
+class SystemDesignCategory(models.TextChoices):
+    CORE_CONCEPTS = "CORE_CONCEPTS", "Core Concepts"
+    QUESTION_WALKTHROUGH = "QUESTION_WALKTHROUGH", "Question Walkthrough"
+    KEY_TECHNOLOGIES = "KEY_TECHNOLOGIES", "Key Technologies"
+    PATTERNS = "PATTERNS", "Patterns"
+    ADVANCED_TOPICS = "ADVANCED_TOPICS", "Advanced Topics"
