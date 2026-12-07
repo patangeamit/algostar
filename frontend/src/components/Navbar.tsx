@@ -1,13 +1,15 @@
-import { Code2, Crown, LogOut, Moon, Sun, User } from "lucide-react";
+import { Code2, Crown, LogOut, Moon, Shield, Sun, User } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
+import { isDsaEnabled } from "../utils/features";
 
 export function Navbar() {
   const { user, isAuthenticated, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
+  const dsaEnabled = isDsaEnabled();
 
   const handleLogout = () => {
     logout();
@@ -16,12 +18,15 @@ export function Navbar() {
     }
   };
 
-  const isSystemDesign =
-    location.pathname.startsWith("/system-design") ||
-    new URLSearchParams(location.search).get("tab") === "system-design";
+  const isAdminUsers = location.pathname.startsWith("/manage/users");
+  const isSystemDesign = !dsaEnabled
+    ? location.pathname === "/" || location.pathname.startsWith("/system-design")
+    : location.pathname.startsWith("/system-design") ||
+      new URLSearchParams(location.search).get("tab") === "system-design";
   const isProblems =
-    (location.pathname === "/" && !isSystemDesign) ||
-    location.pathname.startsWith("/problems");
+    dsaEnabled &&
+    ((location.pathname === "/" && !isSystemDesign) ||
+      location.pathname.startsWith("/problems"));
 
   return (
     <header className="navbar">
@@ -34,14 +39,16 @@ export function Navbar() {
         </Link>
 
         <nav className="nav-links" aria-label="Main navigation">
+          {dsaEnabled && (
+            <Link
+              to="/"
+              className={`nav-link ${isProblems ? "nav-link--active" : ""}`}
+            >
+              Problems
+            </Link>
+          )}
           <Link
-            to="/"
-            className={`nav-link ${isProblems ? "nav-link--active" : ""}`}
-          >
-            Problems
-          </Link>
-          <Link
-            to="/?tab=system-design"
+            to={dsaEnabled ? "/?tab=system-design" : "/"}
             className={`nav-link ${isSystemDesign ? "nav-link--active" : ""}`}
           >
             System Design
@@ -64,6 +71,16 @@ export function Navbar() {
 
         {isAuthenticated && user ? (
           <>
+            {user.isStaff && (
+              <Link
+                to="/manage/users"
+                className={`nav-link ${isAdminUsers ? "nav-link--active" : ""}`}
+                title="Manage Pro Access"
+              >
+                <Shield size={13} style={{ marginRight: 5 }} />
+                Admin
+              </Link>
+            )}
             <div className="user-pill" title={user.email}>
               <User size={14} />
               <span className="user-pill__email">{user.email}</span>

@@ -48,8 +48,62 @@ class UserProfileSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = get_user_model()
-        fields = ("id", "email", "theme", "is_premium", "premium_until")
-        read_only_fields = ("id", "email", "is_premium", "premium_until")
+        fields = ("id", "email", "theme", "is_premium", "premium_until", "is_staff")
+        read_only_fields = ("id", "email", "is_premium", "premium_until", "is_staff")
 
     def get_is_premium(self, user):
         return user.has_active_premium
+
+
+class AdminUserSummarySerializer(serializers.ModelSerializer):
+    is_premium = serializers.SerializerMethodField()
+
+    class Meta:
+        model = get_user_model()
+        fields = (
+            "id",
+            "email",
+            "is_premium",
+            "premium_until",
+            "is_staff",
+            "is_active",
+            "date_joined",
+        )
+        read_only_fields = fields
+
+    def get_is_premium(self, user):
+        return user.has_active_premium
+
+
+class AdminSetPremiumSerializer(serializers.Serializer):
+    user_id = serializers.IntegerField(required=False, min_value=1)
+    email = serializers.EmailField(required=False)
+    is_premium = serializers.BooleanField(default=True)
+    days = serializers.IntegerField(required=False, min_value=1, max_value=3650, allow_null=True)
+    premium_until = serializers.DateTimeField(required=False, allow_null=True)
+
+    def validate(self, attrs):
+        user_id = attrs.get("user_id")
+        email = attrs.get("email")
+        if user_id is None and not email:
+            raise serializers.ValidationError("Provide either 'user_id' or 'email'.")
+        if user_id is not None and email:
+            raise serializers.ValidationError("Provide only one of 'user_id' or 'email'.")
+
+        if attrs.get("days") is not None and attrs.get("premium_until") is not None:
+            raise serializers.ValidationError(
+                "Provide either 'days' or 'premium_until', not both."
+            )
+
+        user_model = get_user_model()
+        if user_id is not None:
+            target = user_model.objects.filter(id=user_id).first()
+        else:
+            normalized_email = email.strip().lower()
+            target = user_model.objects.filter(email__iexact=normalized_email).first()
+
+        if target is None:
+            raise serializers.ValidationError("Target user not found.")
+
+        attrs["target_user"] = target
+        return attrs

@@ -1,4 +1,6 @@
 import type {
+  AdminSetPremiumPayload,
+  AdminUserSummary,
   CreateSubmissionPayload,
   HealthResponse,
   PaginatedResponse,
@@ -307,4 +309,25 @@ export const api = {
 
   getSystemDesignTree: () =>
     request<SystemDesignTreeNode[]>("/api/system-design/tree/", {}, { auth: true }),
+
+  listAdminUsers: (search?: string) => {
+    const qs = search?.trim()
+      ? `?search=${encodeURIComponent(search.trim())}`
+      : "";
+    return request<AdminUserSummary[]>(
+      `/api/accounts/admin/users/${qs}`,
+      {},
+      { auth: true },
+    );
+  },
+
+  setAdminUserPremium: (payload: AdminSetPremiumPayload) =>
+    request<AdminUserSummary>(
+      "/api/accounts/admin/users/premium/",
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      },
+      { auth: true },
+    ),
 };

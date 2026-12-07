@@ -1,13 +1,16 @@
+import importlib
 from datetime import timedelta
 from unittest.mock import patch
 
+import config.urls as root_urls
 import pytest
 from apps.accounts.models import User
 from apps.problems.models import Problem
 from apps.submissions.models import Submission
 from common.enums import ProgrammingLanguage, ThemePreference
 from django.core.management import call_command
-from django.urls import reverse
+from django.test import override_settings
+from django.urls import clear_url_caches, reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -236,6 +239,7 @@ def test_account_me_returns_and_persists_user_theme(api_client, user):
         "theme": ThemePreference.DARK,
         "is_premium": False,
         "premium_until": None,
+        "is_staff": False,
     }
 
     patch_light = api_client.patch(
@@ -296,3 +300,98 @@ def test_account_me_rejects_invalid_theme(api_client, user, bad_theme):
     assert "theme" in res.data
     user.refresh_from_db()
     assert user.theme == ThemePreference.DARK
+
+
+@pytest.mark.django_db
+def test_admin_premium_endpoints_require_staff_and_manage_user_access(api_client, user):
+    unauth_list = api_client.get(reverse("admin-users-list"))
+    unauth_post = api_client.post(
+        reverse("admin-users-premium"),
+        {"email": user.email, "is_premium": True},
+        format="json",
+    )
+    assert unauth_list.status_code == 401
+    assert unauth_post.status_code == 401
+
+    member_client = APIClient()
+    member_client.force_authenticate(user=user)
+    assert member_client.get(reverse("admin-users-list")).status_code == 403
+    assert (
+        member_client.post(
+            reverse("admin-users-premium"),
+            {"email": user.email, "is_premium": True},
+            format="json",
+        ).status_code
+        == 403
+    )
+
+    admin = User.objects.create_superuser(
+        email="admin@example.com",
+        password="valid-strong-pass-349!",
+    )
+    admin_client = APIClient()
+    admin_client.force_authenticate(user=admin)
+
+    filtered = admin_client.get(reverse("admin-users-list"), {"search": "jwt@"})
+    assert filtered.status_code == 200
+    assert [row["email"] for row in filtered.data] == ["jwt@example.com"]
+    assert filtered.data[0]["is_premium"] is False
+
+    # Grant 30-day Pro via email
+    grant_timed = admin_client.post(
+        reverse("admin-users-premium"),
+        {"email": "  JWT@example.com ", "is_premium": True, "days": 30},
+        format="json",
+    )
+    assert grant_timed.status_code == 200
+    assert grant_timed.data["is_premium"] is True
+    assert grant_timed.data["premium_until"] is not None
+    user.refresh_from_db()
+    assert user.has_active_premium is True
+
+    # Grant lifetime Pro via user_id
+    grant_lifetime = admin_client.post(
+        reverse("admin-users-premium"),
+        {"user_id": user.id, "is_premium": True},
+        format="json",
+    )
+    assert grant_lifetime.status_code == 200
+    assert grant_lifetime.data["is_premium"] is True
+    assert grant_lifetime.data["premium_until"] is None
+
+    # Revoke Pro
+    revoked = admin_client.post(
+        reverse("admin-users-premium"),
+        {"email": user.email, "is_premium": False},
+        format="json",
+    )
+    assert revoked.status_code == 200
+    assert revoked.data["is_premium"] is False
+    user.refresh_from_db()
+    assert user.is_premium is False
+    assert user.has_active_premium is False
+
+    bad_payload = admin_client.post(
+        reverse("admin-users-premium"),
+        {"is_premium": True},
+        format="json",
+    )
+    assert bad_payload.status_code == 400
+
+
+@pytest.mark.django_db
+def test_disable_dsa_features_hides_problems_and_submissions_routes(api_client, user):
+    api_client.force_authenticate(user=user)
+
+    with override_settings(ENABLE_DSA_FEATURES=False):
+        clear_url_caches()
+        importlib.reload(root_urls)
+        try:
+            assert api_client.get("/api/problems/").status_code == 404
+            assert api_client.get("/api/submissions/").status_code == 404
+            assert api_client.get("/api/system-design/").status_code == 200
+            assert api_client.get("/api/accounts/me/").status_code == 200
+        finally:
+            clear_url_caches()
+
+    importlib.reload(root_urls)

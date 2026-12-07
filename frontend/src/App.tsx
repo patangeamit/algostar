@@ -5,9 +5,11 @@ import { AuthProvider, useAuth } from "./context/AuthContext";
 import { SystemDesignProvider } from "./context/SystemDesignContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import { AuthPage } from "./pages/AuthPage";
+import { AdminUsersPage } from "./pages/AdminUsersPage";
 import { HomePage } from "./pages/HomePage";
 import { ProblemPage } from "./pages/ProblemPage";
 import { SystemDesignPage } from "./pages/SystemDesignPage";
+import { isDsaEnabled } from "./utils/features";
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { isAuthenticated } = useAuth();
@@ -27,7 +29,8 @@ function RequireAuth({ children }: { children: ReactNode }) {
 }
 
 function AppShell() {
-  const isWorkspace = Boolean(useMatch("/problems/:slug"));
+  const dsaEnabled = isDsaEnabled();
+  const isWorkspace = Boolean(useMatch("/problems/:slug")) && dsaEnabled;
 
   return (
     <div className={`app-shell ${isWorkspace ? "app-shell--workspace" : ""}`}>
@@ -39,9 +42,13 @@ function AppShell() {
         <Route
           path="/problems/:slug"
           element={
-            <RequireAuth>
-              <ProblemPage />
-            </RequireAuth>
+            dsaEnabled ? (
+              <RequireAuth>
+                <ProblemPage />
+              </RequireAuth>
+            ) : (
+              <Navigate to="/" replace />
+            )
           }
         />
         <Route
@@ -49,6 +56,14 @@ function AppShell() {
           element={
             <RequireAuth>
               <SystemDesignPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/manage/users"
+          element={
+            <RequireAuth>
+              <AdminUsersPage />
             </RequireAuth>
           }
         />

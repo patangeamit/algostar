@@ -72,6 +72,24 @@ export interface UserProfile {
   theme: ThemeMode;
   is_premium: boolean;
   premium_until: string | null;
+  is_staff?: boolean;
+}
+
+export interface AdminUserSummary {
+  id: number;
+  email: string;
+  is_premium: boolean;
+  premium_until: string | null;
+  is_staff: boolean;
+  is_active: boolean;
+  date_joined: string;
+}
+
+export interface AdminSetPremiumPayload {
+  email?: string;
+  user_id?: number;
+  is_premium: boolean;
+  days?: number | null;
 }
 
 export type SystemDesignCategory =

@@ -25,6 +25,7 @@ import type {
   SystemDesignCategory,
 } from "../types/api";
 import { SYSTEM_DESIGN_CATEGORIES } from "../utils/systemDesign";
+import { isDsaEnabled } from "../utils/features";
 
 const PAGE_SIZE = 20;
 
@@ -64,9 +65,12 @@ const SD_TIERS: Array<{ label: string; value: TierFilter }> = [
 export function HomePage() {
   const { isAuthenticated } = useAuth();
   const [searchParams] = useSearchParams();
+  const dsaEnabled = isDsaEnabled();
 
   const activeTab: HomeTab =
-    searchParams.get("tab") === "system-design" ? "system-design" : "problems";
+    !dsaEnabled || searchParams.get("tab") === "system-design"
+      ? "system-design"
+      : "problems";
 
   // DSA Problems state
   const [problems, setProblems] = useState<Problem[]>([]);
@@ -278,7 +282,9 @@ export function HomePage() {
               <Lock size={20} />
             </div>
             <div style={{ fontSize: 17, fontWeight: 700, color: "var(--text-primary)" }}>
-              Sign in to browse problems &amp; system design
+              {dsaEnabled
+                ? "Sign in to browse problems & system design"
+                : "Sign in to explore System Design"}
             </div>
             <p
               style={{
@@ -288,7 +294,9 @@ export function HomePage() {
                 fontSize: 13.5,
               }}
             >
-              AlgoStar requires an account to view DSA problems, read System Design walkthroughs, and submit solutions.
+              {dsaEnabled
+                ? "AlgoStar requires an account to view DSA problems, read System Design walkthroughs, and submit solutions."
+                : "AlgoStar requires an account to read System Design walkthroughs and distributed systems architecture guides."}
             </p>
             <div style={{ display: "flex", gap: 10, marginTop: 4 }}>
               <Link to="/login" state={{ from: "/" }} className="btn btn--primary">

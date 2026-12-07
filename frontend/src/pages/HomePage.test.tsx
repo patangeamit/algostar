@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../context/AuthContext";
 import { HomePage } from "../pages/HomePage";
 import { api, tokenStorage } from "../api/client";
@@ -75,6 +75,10 @@ describe("HomePage actions", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     tokenStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it("shows sign-in gate and avoids calling problems API when unauthenticated", () => {
@@ -327,5 +331,23 @@ describe("HomePage actions", () => {
         }),
       );
     });
+  });
+
+  it("defaults root / to System Design when VITE_ENABLE_DSA is false", async () => {
+    vi.stubEnv("VITE_ENABLE_DSA", "false");
+    tokenStorage.setSession({ access: "tok", refresh: "ref" }, "user@example.com");
+    vi.mocked(api.getSystemDesignTree).mockResolvedValue([]);
+    vi.mocked(api.listSystemDesignArticles).mockResolvedValue({
+      count: 0,
+      next: null,
+      previous: null,
+      results: [],
+    });
+
+    renderHome("/");
+
+    expect(await screen.findByRole("heading", { name: "System Design" })).toBeInTheDocument();
+    expect(api.listProblems).not.toHaveBeenCalled();
+    expect(api.listSystemDesignArticles).toHaveBeenCalled();
   });
 });

@@ -1,8 +1,6 @@
-from datetime import timedelta
-
+from apps.accounts.services import set_user_premium
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
-from django.utils import timezone
 
 
 class Command(BaseCommand):
@@ -22,18 +20,12 @@ class Command(BaseCommand):
             raise CommandError(f"User with email '{email}' not found.") from exc
 
         if options["revoke"]:
-            user.is_premium = False
-            user.premium_until = None
-            user.save(update_fields=["is_premium", "premium_until"])
+            set_user_premium(user, is_premium=False)
             self.stdout.write(self.style.SUCCESS(f"Revoked premium for {user.email}."))
             return
 
         days = options["days"]
-        user.is_premium = True
-        user.premium_until = (
-            timezone.now() + timedelta(days=days) if days is not None else None
-        )
-        user.save(update_fields=["is_premium", "premium_until"])
+        set_user_premium(user, is_premium=True, days=days)
         until = user.premium_until.isoformat() if user.premium_until else "lifetime"
         self.stdout.write(
             self.style.SUCCESS(f"Granted premium to {user.email} ({until}).")

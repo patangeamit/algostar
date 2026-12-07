@@ -1,8 +1,17 @@
 .git
 .github
 .venv
+frontend/node_modules
+frontend/dist
+script
+seed_system_design
 **/__pycache__
 **/*.pyc
+.pytest_cache
+backend/.pytest_cache
+.ruff_cache
+backend/.ruff_cache
 .env
+.env.*
 *.log
 .DS_Store

@@ -13,6 +13,7 @@ interface AuthUser {
   email: string;
   isPremium?: boolean;
   premiumUntil?: string | null;
+  isStaff?: boolean;
 }
 
 interface AuthContextValue {
@@ -54,11 +55,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               email: profile.email,
               isPremium: profile.is_premium,
               premiumUntil: profile.premium_until,
+              isStaff: profile.is_staff,
             }
           : {
               email: profile.email,
               isPremium: profile.is_premium,
               premiumUntil: profile.premium_until,
+              isStaff: profile.is_staff,
             },
       );
     } catch {
