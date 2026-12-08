@@ -1,17 +1,21 @@
-import { useState, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
 import { AlertCircle, Code2, Loader2 } from "lucide-react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { ApiError } from "../api/client";
+import { GoogleSignInButton } from "../components/GoogleSignInButton";
 import { useAuth } from "../context/AuthContext";
+import { getGoogleClientId, isDsaEnabled } from "../utils/features";
 
 interface AuthPageProps {
   mode: "login" | "register";
 }
 
 export function AuthPage({ mode }: AuthPageProps) {
-  const { isAuthenticated, login, register } = useAuth();
+  const { isAuthenticated, login, loginWithGoogle, register } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const dsaEnabled = isDsaEnabled();
+  const googleConfigured = Boolean(getGoogleClientId());
 
   const from =
     (location.state as { from?: string } | null)?.from || "/";
@@ -21,6 +25,26 @@ export function AuthPage({ mode }: AuthPageProps) {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const handleGoogleCredential = useCallback(
+    async (idToken: string) => {
+      setError(null);
+      setSubmitting(true);
+      try {
+        await loginWithGoogle(idToken);
+        navigate(from, { replace: true });
+      } catch (err) {
+        if (err instanceof ApiError) {
+          setError(err.message);
+        } else {
+          setError("Unable to complete Google sign-in.");
+        }
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [from, loginWithGoogle, navigate],
+  );
 
   if (isAuthenticated) {
     return <Navigate to={from} replace />;
@@ -71,8 +95,12 @@ export function AuthPage({ mode }: AuthPageProps) {
           </h1>
           <p className="auth-card__subtitle">
             {isRegister
-              ? "Register with your email to submit code and track progress."
-              : "Sign in with your email and password to solve & submit problems."}
+              ? dsaEnabled
+                ? "Register with your email to submit code and track progress."
+                : "Create an account to read System Design walkthroughs and architecture guides."
+              : dsaEnabled
+                ? "Sign in with your email and password to solve & submit problems."
+                : "Sign in to explore System Design walkthroughs and architecture guides."}
           </p>
         </div>
 
@@ -81,6 +109,31 @@ export function AuthPage({ mode }: AuthPageProps) {
             <AlertCircle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
             <span>{error}</span>
           </div>
+        )}
+
+        {googleConfigured && (
+          <>
+            <GoogleSignInButton
+              mode={mode}
+              disabled={submitting}
+              onCredential={(idToken) => void handleGoogleCredential(idToken)}
+            />
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
+                color: "var(--text-muted)",
+                fontSize: 12,
+                textTransform: "uppercase",
+                letterSpacing: "0.06em",
+              }}
+            >
+              <span style={{ flex: 1, height: 1, background: "var(--border-subtle)" }} />
+              <span>or</span>
+              <span style={{ flex: 1, height: 1, background: "var(--border-subtle)" }} />
+            </div>
+          </>
         )}
 
         <form className="form-stack" onSubmit={handleSubmit}>

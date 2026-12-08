@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../context/AuthContext";
 import { AuthPage } from "../pages/AuthPage";
 import { api, ApiError, tokenStorage } from "../api/client";
@@ -13,6 +13,7 @@ vi.mock("../api/client", async () => {
     api: {
       ...actual.api,
       login: vi.fn(),
+      googleLogin: vi.fn(),
       register: vi.fn(),
     },
   };
@@ -37,6 +38,11 @@ describe("AuthPage actions", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     tokenStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    delete window.google;
   });
 
   it("logs in, stores tokens, and redirects back to the originating route", async () => {
@@ -120,5 +126,51 @@ describe("AuthPage actions", () => {
       "newuser@example.com",
       "valid-strong-pass-349!",
     );
+  });
+
+  it("hides Google button when VITE_GOOGLE_CLIENT_ID is empty and signs in via Google when configured", async () => {
+    vi.stubEnv("VITE_GOOGLE_CLIENT_ID", "");
+    renderAuthRoute("/login");
+    expect(screen.queryByTestId("google-signin-container")).not.toBeInTheDocument();
+
+    vi.stubEnv("VITE_GOOGLE_CLIENT_ID", "test-client-id.apps.googleusercontent.com");
+    const initialize = vi.fn();
+    const renderButton = vi.fn();
+    window.google = {
+      accounts: {
+        id: {
+          initialize,
+          renderButton,
+        },
+      },
+    };
+    vi.mocked(api.googleLogin).mockResolvedValue({
+      access: "google-access",
+      refresh: "google-refresh",
+      email: "ada@gmail.com",
+    });
+
+    renderAuthRoute({
+      pathname: "/login",
+      state: { from: "/problems/two-sum" },
+    });
+
+    await waitFor(() => {
+      expect(renderButton).toHaveBeenCalled();
+    });
+    expect(screen.getByTestId("google-signin-container")).toBeInTheDocument();
+
+    const initArgs = initialize.mock.calls[0]?.[0] as {
+      client_id: string;
+      callback: (resp: { credential?: string }) => void;
+    };
+    initArgs.callback({ credential: "google-id-token-123" });
+
+    await waitFor(() => {
+      expect(screen.getByText("Problem Workspace")).toBeInTheDocument();
+    });
+    expect(api.googleLogin).toHaveBeenCalledWith("google-id-token-123");
+    expect(tokenStorage.getAccess()).toBe("google-access");
+    expect(tokenStorage.getEmail()).toBe("ada@gmail.com");
   });
 });

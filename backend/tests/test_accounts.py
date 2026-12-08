@@ -395,3 +395,98 @@ def test_disable_dsa_features_hides_problems_and_submissions_routes(api_client, 
             clear_url_caches()
 
     importlib.reload(root_urls)
+
+
+@pytest.mark.django_db
+def test_google_login_requires_google_client_id(api_client):
+    with override_settings(GOOGLE_CLIENT_ID=""):
+        res = api_client.post(
+            reverse("google-login"),
+            {"id_token": "some-token"},
+            format="json",
+        )
+    assert res.status_code == 503
+
+
+@pytest.mark.django_db
+def test_google_login_creates_and_links_users_with_unusable_password(api_client, user):
+    url = reverse("google-login")
+
+    with override_settings(GOOGLE_CLIENT_ID="test-google-client-id.apps.googleusercontent.com"):
+        # Invalid token -> 401
+        with patch(
+            "apps.accounts.views.google_id_token.verify_oauth2_token",
+            side_effect=ValueError("Bad signature"),
+        ):
+            bad_res = api_client.post(url, {"id_token": "bad"}, format="json")
+        assert bad_res.status_code == 401
+
+        # Unverified email -> 401
+        with patch(
+            "apps.accounts.views.google_id_token.verify_oauth2_token",
+            return_value={"email": "unverified@example.com", "email_verified": False},
+        ):
+            unverified_res = api_client.post(url, {"id_token": "tok"}, format="json")
+        assert unverified_res.status_code == 401
+        assert not User.objects.filter(email="unverified@example.com").exists()
+
+        # Brand new verified Google user -> creates user with unusable password + JWTs
+        with patch(
+            "apps.accounts.views.google_id_token.verify_oauth2_token",
+            return_value={
+                "email": "Google.User@Gmail.com",
+                "email_verified": True,
+                "given_name": "Ada",
+                "family_name": "Lovelace",
+            },
+        ):
+            new_res = api_client.post(url, {"id_token": "valid-google-token"}, format="json")
+
+        assert new_res.status_code == 200
+        assert new_res.data["email"] == "google.user@gmail.com"
+        assert new_res.data["access"]
+        assert new_res.data["refresh"]
+
+        google_user = User.objects.get(email="google.user@gmail.com")
+        assert google_user.first_name == "Ada"
+        assert google_user.last_name == "Lovelace"
+        assert google_user.has_usable_password() is False
+
+        # Password login against a Google-only account is rejected
+        pw_res = api_client.post(
+            reverse("token_obtain_pair"),
+            {"email": "google.user@gmail.com", "password": ""},
+            format="json",
+        )
+        assert pw_res.status_code in (400, 401)
+
+        # Returned access token works with /api/accounts/me/
+        auth_client = APIClient()
+        auth_client.credentials(HTTP_AUTHORIZATION=f"Bearer {new_res.data['access']}")
+        me_res = auth_client.get(reverse("account-me"))
+        assert me_res.status_code == 200
+        assert me_res.data["email"] == "google.user@gmail.com"
+
+        # Existing verified user links cleanly without creating duplicates
+        with patch(
+            "apps.accounts.views.google_id_token.verify_oauth2_token",
+            return_value={
+                "email": "JWT@example.com",
+                "email_verified": True,
+                "given_name": "Existing",
+            },
+        ):
+            existing_res = api_client.post(url, {"id_token": "valid-tok-2"}, format="json")
+        assert existing_res.status_code == 200
+        assert existing_res.data["email"] == user.email
+        assert User.objects.filter(email=user.email).count() == 1
+
+        # Disabled user is rejected
+        user.is_active = False
+        user.save(update_fields=["is_active"])
+        with patch(
+            "apps.accounts.views.google_id_token.verify_oauth2_token",
+            return_value={"email": user.email, "email_verified": True},
+        ):
+            disabled_res = api_client.post(url, {"id_token": "valid-tok-3"}, format="json")
+        assert disabled_res.status_code == 401

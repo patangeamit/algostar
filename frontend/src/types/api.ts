@@ -139,6 +139,10 @@ export interface TokenPair {
   refresh: string;
 }
 
+export interface GoogleLoginResponse extends TokenPair {
+  email: string;
+}
+
 export interface RegisteredUser {
   id: number;
   email: string;

@@ -43,6 +43,14 @@ class EmailTokenObtainPairSerializer(TokenObtainPairSerializer):
         return super().validate(attrs)
 
 
+class GoogleLoginSerializer(serializers.Serializer):
+    id_token = serializers.CharField(
+        required=True,
+        allow_blank=False,
+        trim_whitespace=True,
+    )
+
+
 class UserProfileSerializer(serializers.ModelSerializer):
     is_premium = serializers.SerializerMethodField()
 

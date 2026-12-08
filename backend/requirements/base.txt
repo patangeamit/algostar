@@ -5,3 +5,4 @@ psycopg[binary]
 django-environ
 gunicorn
 confluent-kafka
+google-auth[requests]

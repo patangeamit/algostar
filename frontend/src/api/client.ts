@@ -2,6 +2,7 @@ import type {
   AdminSetPremiumPayload,
   AdminUserSummary,
   CreateSubmissionPayload,
+  GoogleLoginResponse,
   HealthResponse,
   PaginatedResponse,
   Problem,
@@ -196,6 +197,12 @@ export const api = {
     request<TokenPair>("/api/token/", {
       method: "POST",
       body: JSON.stringify({ email, password }),
+    }),
+
+  googleLogin: (idToken: string) =>
+    request<GoogleLoginResponse>("/api/accounts/google/", {
+      method: "POST",
+      body: JSON.stringify({ id_token: idToken }),
     }),
 
   getMe: () => request<UserProfile>("/api/accounts/me/", {}, { auth: true }),

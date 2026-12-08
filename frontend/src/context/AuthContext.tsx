@@ -20,6 +20,7 @@ interface AuthContextValue {
   user: AuthUser | null;
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<void>;
+  loginWithGoogle: (idToken: string) => Promise<void>;
   register: (email: string, password: string) => Promise<void>;
   logout: () => void;
   refreshProfile: () => Promise<void>;
@@ -89,6 +90,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser({ email: normalized });
   }, []);
 
+  const loginWithGoogle = useCallback(async (idToken: string) => {
+    const res = await api.googleLogin(idToken);
+    const normalized = res.email.trim().toLowerCase();
+    tokenStorage.setSession(
+      { access: res.access, refresh: res.refresh },
+      normalized,
+    );
+    setUser({ email: normalized });
+  }, []);
+
   const register = useCallback(
     async (email: string, password: string) => {
       const normalized = email.trim().toLowerCase();
@@ -108,11 +119,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       isAuthenticated,
       login,
+      loginWithGoogle,
       register,
       logout,
       refreshProfile,
     }),
-    [user, isAuthenticated, login, register, logout, refreshProfile],
+    [user, isAuthenticated, login, loginWithGoogle, register, logout, refreshProfile],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
