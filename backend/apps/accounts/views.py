@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from google.auth import exceptions as google_exceptions
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token as google_id_token
 from rest_framework import generics, status
@@ -44,7 +45,12 @@ class GoogleLoginView(APIView):
                 google_requests.Request(),
                 settings.GOOGLE_CLIENT_ID,
             )
-        except ValueError:
+        except google_exceptions.TransportError:
+            return Response(
+                {"detail": "Unable to reach Google verification service."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        except (ValueError, google_exceptions.GoogleAuthError):
             return Response(
                 {"detail": "Invalid Google ID token."},
                 status=status.HTTP_401_UNAUTHORIZED,

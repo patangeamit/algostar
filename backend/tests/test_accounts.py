@@ -12,6 +12,7 @@ from django.core.management import call_command
 from django.test import override_settings
 from django.urls import clear_url_caches, reverse
 from django.utils import timezone
+from google.auth import exceptions as google_exceptions
 from rest_framework.test import APIClient
 
 
@@ -413,13 +414,28 @@ def test_google_login_creates_and_links_users_with_unusable_password(api_client,
     url = reverse("google-login")
 
     with override_settings(GOOGLE_CLIENT_ID="test-google-client-id.apps.googleusercontent.com"):
-        # Invalid token -> 401
+        # Invalid token or issuer -> 401
         with patch(
             "apps.accounts.views.google_id_token.verify_oauth2_token",
             side_effect=ValueError("Bad signature"),
         ):
             bad_res = api_client.post(url, {"id_token": "bad"}, format="json")
         assert bad_res.status_code == 401
+
+        with patch(
+            "apps.accounts.views.google_id_token.verify_oauth2_token",
+            side_effect=google_exceptions.GoogleAuthError("Wrong issuer"),
+        ):
+            issuer_res = api_client.post(url, {"id_token": "bad-iss"}, format="json")
+        assert issuer_res.status_code == 401
+
+        # Transport error -> 503
+        with patch(
+            "apps.accounts.views.google_id_token.verify_oauth2_token",
+            side_effect=google_exceptions.TransportError("Cert fetch failed"),
+        ):
+            transport_res = api_client.post(url, {"id_token": "tok"}, format="json")
+        assert transport_res.status_code == 503
 
         # Unverified email -> 401
         with patch(
