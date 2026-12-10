@@ -22,7 +22,7 @@ export function Navbar() {
   const isSystemDesign = !dsaEnabled
     ? location.pathname === "/" || location.pathname.startsWith("/system-design")
     : location.pathname.startsWith("/system-design") ||
-      new URLSearchParams(location.search).get("tab") === "system-design";
+    new URLSearchParams(location.search).get("tab") === "system-design";
   const isProblems =
     dsaEnabled &&
     ((location.pathname === "/" && !isSystemDesign) ||
@@ -35,7 +35,7 @@ export function Navbar() {
           <span className="brand__logo">
             <Code2 size={17} strokeWidth={2.4} />
           </span>
-          <span>AlgoStar</span>
+          <span>AlgoLearn</span>
         </Link>
 
         <nav className="nav-links" aria-label="Main navigation">
