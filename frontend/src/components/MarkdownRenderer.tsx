@@ -15,28 +15,46 @@ function MermaidDiagram({ chart }: { chart: string }) {
     let cancelled = false;
     setFailed(false);
 
+    const cleanupOrphanedNodes = () => {
+      for (const orphanId of [`d${diagramId}`, diagramId]) {
+        const node = document.getElementById(orphanId);
+        if (node && node.parentElement === document.body) {
+          node.remove();
+        }
+      }
+    };
+
     mermaid.initialize({
       startOnLoad: false,
       theme: theme === "dark" ? "dark" : "default",
       securityLevel: "strict",
     });
 
-    mermaid
-      .render(diagramId, chart)
-      .then(({ svg: rendered }) => {
+    (async () => {
+      try {
+        if (typeof mermaid.parse === "function") {
+          const parsed = await mermaid.parse(chart, { suppressErrors: true });
+          if (parsed === false) {
+            throw new Error("Invalid Mermaid diagram syntax");
+          }
+        }
+        const { svg: rendered } = await mermaid.render(diagramId, chart);
+        cleanupOrphanedNodes();
         if (!cancelled) {
           setSvg(rendered);
         }
-      })
-      .catch(() => {
+      } catch {
+        cleanupOrphanedNodes();
         if (!cancelled) {
           setSvg(null);
           setFailed(true);
         }
-      });
+      }
+    })();
 
     return () => {
       cancelled = true;
+      cleanupOrphanedNodes();
     };
   }, [chart, diagramId, theme]);
 
