@@ -1,5 +1,6 @@
 import math
 
+from common.enums import ProgrammingLanguage
 from django.utils import timezone
 from rest_framework import serializers
 
@@ -64,6 +65,7 @@ class ProblemReadSerializer(serializers.ModelSerializer):
             "slug",
             "description",
             "guide",
+            "starter_code",
             "difficulty",
             "constraints",
             "tags",
@@ -98,6 +100,7 @@ class ProblemWriteSerializer(serializers.ModelSerializer):
             "slug",
             "description",
             "guide",
+            "starter_code",
             "difficulty",
             "constraints",
             "tags",
@@ -126,3 +129,26 @@ class ProblemWriteSerializer(serializers.ModelSerializer):
         ):
             raise serializers.ValidationError("Tags must be a list of non-empty strings.")
         return list(dict.fromkeys(tag.strip().lower() for tag in tags))
+
+    def validate_starter_code(self, value):
+        if not isinstance(value, dict):
+            raise serializers.ValidationError(
+                "Starter code must be an object mapping language keys to templates."
+            )
+        allowed = set(ProgrammingLanguage.values)
+        normalized = {}
+        for key, template in value.items():
+            if not isinstance(key, str):
+                raise serializers.ValidationError("Language keys must be strings.")
+            lang = key.strip().lower()
+            if lang not in allowed:
+                valid = ", ".join(sorted(allowed))
+                raise serializers.ValidationError(
+                    f"Unsupported starter_code language '{key}' (expected one of: {valid})."
+                )
+            if not isinstance(template, str):
+                raise serializers.ValidationError(
+                    f"Starter code for '{lang}' must be a string."
+                )
+            normalized[lang] = template
+        return normalized

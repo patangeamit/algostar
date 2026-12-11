@@ -49,6 +49,7 @@ export interface Problem {
   slug: string;
   description: string;
   guide?: string;
+  starter_code?: Partial<Record<ProgrammingLanguage, string>>;
   difficulty: ProblemDifficulty;
   constraints: string;
   tags: string[];

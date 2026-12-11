@@ -407,4 +407,35 @@ describe("ProblemPage actions", () => {
     expect(screen.getByLabelText("Code editor")).toBe(editorBefore);
     expect(screen.queryByText(/loading problem\.\.\./i)).not.toBeInTheDocument();
   });
+
+  it("loads per-problem starter_code across languages and resets to problem starter template", async () => {
+    const user = userEvent.setup();
+    localStorage.clear();
+    vi.mocked(api.getProblem).mockResolvedValueOnce({
+      ...PROBLEM,
+      starter_code: {
+        python: "def coin_change(coins, amount):\n    return -1\n",
+        cpp: "int coinChange() { return -1; }\n",
+      },
+    });
+
+    renderWorkspace();
+
+    const editor = await screen.findByLabelText("Code editor");
+    await waitFor(() => {
+      expect(editor).toHaveValue("def coin_change(coins, amount):\n    return -1\n");
+    });
+
+    await user.selectOptions(screen.getByLabelText(/language/i), "cpp");
+    await waitFor(() => {
+      expect(editor).toHaveValue("int coinChange() { return -1; }\n");
+    });
+
+    await user.clear(editor);
+    await user.type(editor, "// custom edit");
+    expect(editor).toHaveValue("// custom edit");
+
+    await user.click(screen.getByTitle(/reset to starter template/i));
+    expect(editor).toHaveValue("int coinChange() { return -1; }\n");
+  });
 });

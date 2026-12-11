@@ -1,4 +1,4 @@
-import type { ProgrammingLanguage, SubmissionStatus } from "../types/api";
+import type { Problem, ProgrammingLanguage, SubmissionStatus } from "../types/api";
 
 export interface LanguageOption {
   id: ProgrammingLanguage;
@@ -62,6 +62,17 @@ public class Main {
 
 export function getLanguageOption(id: ProgrammingLanguage): LanguageOption {
   return LANGUAGE_OPTIONS.find((opt) => opt.id === id) ?? LANGUAGE_OPTIONS[0];
+}
+
+export function getStarterCode(
+  language: ProgrammingLanguage,
+  problem?: Problem | null,
+): string {
+  const custom = problem?.starter_code?.[language];
+  if (typeof custom === "string" && custom.trim().length > 0) {
+    return custom;
+  }
+  return getLanguageOption(language).template;
 }
 
 export const TERMINAL_SUBMISSION_STATUSES: ReadonlySet<SubmissionStatus> = new Set([

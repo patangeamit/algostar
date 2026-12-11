@@ -44,6 +44,7 @@ import type {
 import {
   getDraftStorageKey,
   getLanguageOption,
+  getStarterCode,
   LANGUAGE_OPTIONS,
   TERMINAL_SUBMISSION_STATUSES,
 } from "../utils/languages";
@@ -62,9 +63,13 @@ function getLanguageExtension(language: ProgrammingLanguage) {
   }
 }
 
-function loadDraftCode(slug: string, language: ProgrammingLanguage): string {
+function loadDraftCode(
+  slug: string,
+  language: ProgrammingLanguage,
+  problem?: Problem | null,
+): string {
   const saved = localStorage.getItem(getDraftStorageKey(slug, language));
-  return saved ?? getLanguageOption(language).template;
+  return saved ?? getStarterCode(language, problem);
 }
 
 export function ProblemPage() {
@@ -170,11 +175,12 @@ export function ProblemPage() {
     };
   }, [slug]);
 
-  // Sync draft code when slug or language changes
+  // Sync draft code when slug, language, or loaded problem starter_code changes
   useEffect(() => {
     if (!slug) return;
-    setCode(loadDraftCode(slug, language));
-  }, [slug, language]);
+    const loadedProblem = problem && problem.slug === slug ? problem : null;
+    setCode(loadDraftCode(slug, language, loadedProblem));
+  }, [slug, language, problem]);
 
   const handleCodeChange = useCallback(
     (value: string) => {
@@ -187,10 +193,11 @@ export function ProblemPage() {
   );
 
   const handleResetCode = () => {
-    const starter = getLanguageOption(language).template;
+    const loadedProblem = problem && problem.slug === slug ? problem : null;
+    const starter = getStarterCode(language, loadedProblem);
     setCode(starter);
     if (slug) {
-      localStorage.setItem(getDraftStorageKey(slug, language), starter);
+      localStorage.removeItem(getDraftStorageKey(slug, language));
     }
   };
 

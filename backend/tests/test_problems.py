@@ -235,3 +235,49 @@ def test_problem_guide_create_update_and_retrieve(admin_client, user_client):
         patch_response.data["guide"]
         == "## Updated Guide\n\nUse `mid = (left + right) // 2`."
     )
+
+
+@pytest.mark.django_db
+def test_problem_starter_code_validation_and_persistence(admin_client, user_client):
+    create_response = admin_client.post(
+        reverse("problem-list"),
+        {
+            "title": "Valid Anagram",
+            "slug": "valid-anagram",
+            "description": "Check whether two strings are anagrams.",
+            "starter_code": {
+                " PYTHON ": "def is_anagram(s, t):\n    return False\n",
+                "cpp": "bool isAnagram() { return false; }\n",
+            },
+            "difficulty": "EASY",
+            "is_published": True,
+        },
+        format="json",
+    )
+
+    assert create_response.status_code == 201
+    assert create_response.data["starter_code"] == {
+        "python": "def is_anagram(s, t):\n    return False\n",
+        "cpp": "bool isAnagram() { return false; }\n",
+    }
+
+    detail_url = reverse("problem-detail", kwargs={"slug": "valid-anagram"})
+    read_response = user_client.get(detail_url)
+    assert read_response.status_code == 200
+    assert read_response.data["starter_code"]["python"].startswith("def is_anagram")
+
+    bad_lang = admin_client.patch(
+        detail_url,
+        {"starter_code": {"rust": "fn main() {}"}},
+        format="json",
+    )
+    assert bad_lang.status_code == 400
+    assert "starter_code" in bad_lang.data
+
+    bad_type = admin_client.patch(
+        detail_url,
+        {"starter_code": ["not", "a", "dict"]},
+        format="json",
+    )
+    assert bad_type.status_code == 400
+    assert "starter_code" in bad_type.data

@@ -8,6 +8,7 @@ class Problem(models.Model):
     slug = models.SlugField(max_length=200, unique=True)
     description = models.TextField()
     guide = models.TextField(blank=True)
+    starter_code = models.JSONField(default=dict, blank=True)
     difficulty = models.CharField(
         max_length=16,
         choices=ProblemDifficulty.choices,
