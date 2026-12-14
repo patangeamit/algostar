@@ -35,7 +35,7 @@ export function Navbar() {
           <span className="brand__logo">
             <Code2 size={17} strokeWidth={2.4} />
           </span>
-          <span>AlgoLearn</span>
+          <span>AlgoAmit</span>
         </Link>
 
         <nav className="nav-links" aria-label="Main navigation">
